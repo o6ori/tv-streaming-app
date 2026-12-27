@@ -22,3 +22,9 @@ button:disabled { opacity: .55; }
 ul { margin: 0; padding: 0; list-style: none; }
 li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #2a2a31; }
 li > div { min-width: 0; overflow-wrap: anywhere; }
+a { color: #9cc4ff; }
+.foot { margin-top: 48px; }
+.text { max-width: 620px; }
+.text ul { padding-left: 22px; list-style: disc; }
+.text li { display: list-item; padding: 3px 0; border: 0; }
+button + .quiet { margin-top: 20px; }

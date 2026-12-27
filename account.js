@@ -1,10 +1,11 @@
 "use strict";
-// Signing in with a code by email, connecting a TV, and what a person may do with their own account.
+// Signing in with an email address and a password, connecting a TV, and what a person may do with their own account.
 (() => {
   const SERVER = "https://frznttpagqjnabdftohp.supabase.co";
   // Meant to be public: it only lets a page ask, and the database decides who may see what.
   const PUBLIC_KEY = "sb_publishable_TIV3Kff6VgWP3YiU0Zq7eg_3Jr_lNzh";
   const KEPT = "curtainSignIn";
+  const SHORTEST = 8;
   const view = document.getElementById("view");
 
   // The part after # never goes to the page's host. It is taken out of the address so that it is not shared by accident.
@@ -36,11 +37,11 @@
     }
   }
 
-  async function ask(path, body, signedIn) {
+  async function ask(path, body, signedIn, method = "POST") {
     let response;
     try {
       response = await fetch(SERVER + path, {
-        method: "POST",
+        method,
         headers: { "Content-Type": "application/json", apikey: PUBLIC_KEY, ...(signedIn ? { Authorization: `Bearer ${pass.access}` } : {}) },
         body: JSON.stringify(body)
       });
@@ -78,8 +79,12 @@
   function inWords(error) {
     if (error.reason === "offline") return "No connection. Check your internet and try again.";
     if (error.reason === "signed_out") return "You were signed out. Please sign in again.";
-    if (error.reason === "otp_expired") return "That code is wrong or too old. Check it, or ask for a new one.";
-    if (error.reason === "email_address_not_authorized") return "Curtain can't send codes to this address yet. It is still being tested.";
+    if (error.reason === "invalid_credentials") return "That email address and password don't belong together. Check both, or create an account.";
+    if (error.reason === "user_already_exists" || error.reason === "email_exists") return "There is already an account with this email address. Sign in instead.";
+    if (error.reason === "wrong_password") return "Your password now isn't right.";
+    if (error.reason === "weak_password") return `Use a password of at least ${SHORTEST} characters that is hard to guess.`;
+    if (error.reason === "same_password") return "That is the password you already have.";
+    if (error.reason === "email_not_confirmed" || error.reason === "signup_disabled") return "New accounts can't be made at the moment. Try again later.";
     if (error.reason === "validation_failed" || error.reason === "email_address_invalid") return "That doesn't look like an email address.";
     if (error.status === 429) return "Too many tries. Wait a few minutes and try again.";
     return "Something went wrong. Try again in a moment.";
@@ -109,47 +114,90 @@
       await action();
     } catch (error) {
       if (!(error instanceof Problem)) throw error;
-      if (error.reason === "signed_out") askEmail();
+      if (error.reason === "signed_out") askSignIn();
       view.append(el("p", { className: "problem", role: "alert" }, inWords(error)));
     } finally {
       pressed.disabled = false;
     }
   }
-  function form(input, text, action) {
+  /** Each input carries its label as its title. */
+  function form(inputs, text, action) {
     const go = el("button", { type: "submit" }, text);
-    const node = el("form", { noValidate: true }, el("label", { htmlFor: input.id }, input.title), input, go);
-    input.removeAttribute("title");
+    const node = el("form", { noValidate: true });
+    for (const input of inputs) {
+      node.append(el("label", { htmlFor: input.id }, input.title), input);
+      input.removeAttribute("title");
+    }
+    node.append(go);
     node.addEventListener("submit", (event) => {
       event.preventDefault();
-      if (!go.disabled) void run(go, () => action(input.value.trim()));
+      if (!go.disabled) void run(go, () => action(...inputs.map((input) => (input.type === "password" ? input.value : input.value.trim()))));
     });
     return node;
   }
+  const passwordField = (id, title, autocomplete) => el("input", { id, title, type: "password", autocomplete, maxLength: 72 });
+  function longEnough(password) {
+    if (password.length < SHORTEST) throw new Problem(422, "weak_password");
+  }
 
-  function askEmail() {
-    const input = el("input", { id: "email", title: "Your email address", type: "email", autocomplete: "email", inputMode: "email" });
+  const whatIsKept = () =>
+    el("p", { className: "quiet" }, "Curtain keeps your profiles, watch history, My List and settings, so they are on all your TVs. It never keeps your service keys or source links.");
+
+  function emailField(email) {
+    return el("input", { id: "email", title: "Your email address", type: "email", autocomplete: "username", inputMode: "email", value: email });
+  }
+  function checkEmail(email) {
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new Problem(400, "validation_failed");
+  }
+  const typedEmail = () => document.getElementById("email")?.value.trim() || "";
+
+  function askSignIn(email = "") {
     show(
       title("Sign in to Curtain"),
-      el("p", {}, "We send you a code by email. There is no password."),
-      form(input, "Send me a code", async (email) => {
-        if (!/^\S+@\S+\.\S+$/.test(email)) throw new Problem(400, "validation_failed");
-        await ask("/auth/v1/otp", { email, create_user: true });
-        askCode(email);
+      form([emailField(email), passwordField("password", "Password", "current-password")], "Sign in", async (address, password) => {
+        checkEmail(address);
+        if (!password) throw new Problem(400, "invalid_credentials");
+        keep(await ask("/auth/v1/token?grant_type=password", { email: address, password }));
+        await next();
       }),
-      el("p", { className: "quiet" }, "Curtain keeps your profiles, watch history, My List and settings, so they are on all your TVs. It never keeps your service keys or source links.")
+      button("I'm new: create an account", () => askNewAccount(typedEmail()), "second"),
+      whatIsKept()
     );
   }
 
-  function askCode(email) {
-    const input = el("input", { id: "code", title: "Code from the email", className: "code", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 10 });
+  function askNewAccount(email = "") {
     show(
-      title("Check your email"),
-      el("p", {}, `We sent a code to ${email}. It can take a minute, and it may be in your spam folder.`),
-      form(input, "Sign in", async (code) => {
-        keep(await ask("/auth/v1/verify", { type: "email", email, token: code.replace(/\D/g, "") }));
+      title("Create your account"),
+      form([emailField(email), passwordField("password", `Choose a password (at least ${SHORTEST} characters)`, "new-password")], "Create account", async (address, password) => {
+        checkEmail(address);
+        longEnough(password);
+        const made = await ask("/auth/v1/signup", { email: address, password });
+        if (!made?.access_token) throw new Problem(400, "signup_disabled");
+        keep(made);
         await next();
       }),
-      button("Use another address or send a new code", askEmail, "second")
+      el("p", {}, el("strong", {}, "Keep this password safe. "), "Curtain sends no emails, so a forgotten password can't be reset."),
+      button("I already have an account", () => askSignIn(typedEmail()), "second"),
+      whatIsKept()
+    );
+  }
+
+  function changePassword() {
+    show(
+      title("Change your password"),
+      form(
+        [passwordField("old", "Your password now", "current-password"), passwordField("password", `New password (at least ${SHORTEST} characters)`, "new-password")],
+        "Change password",
+        async (old, password) => {
+          longEnough(password);
+          keep(await ask("/auth/v1/token?grant_type=password", { email: pass.email, password: old }).catch((error) => {
+            throw error.reason === "invalid_credentials" ? new Problem(400, "wrong_password") : error;
+          }));
+          await ask("/auth/v1/user", { password }, true, "PUT");
+          show(title("Your password is changed"), el("p", {}, "Your TVs stay signed in."), button("My account", account, "second"));
+        }
+      ),
+      button("Back", account, "second")
     );
   }
 
@@ -159,7 +207,7 @@
     const input = el("input", { id: "tv", title: "Code on your TV", className: "code", autocomplete: "off", autocapitalize: "characters", maxLength: 9 });
     show(
       title("Connect a TV"),
-      form(input, "Continue", async (code) => {
+      form([input], "Continue", async (code) => {
         tvCode = clean(code);
         await confirmTv();
       }),
@@ -220,6 +268,7 @@
       el("p", { className: "quiet" }, "A TV you disconnect can take up to an hour to notice. What is stored on it stays there."),
       el("h2", {}, "Your data"),
       button("Download my data", download, "second"),
+      button("Change my password", changePassword, "second"),
       button("Sign out on this phone", signOut, "second"),
       button("Delete my account", confirmDelete, "second")
     );
@@ -235,7 +284,7 @@
   async function signOut() {
     await ask("/auth/v1/logout?scope=local", {}, true).catch(() => {});
     keep(null);
-    askEmail();
+    askSignIn();
   }
 
   function confirmDelete() {
@@ -251,7 +300,7 @@
           } catch (error) {
             if (error.reason !== "sign_in_again") throw error;
             keep(null);
-            askEmail();
+            askSignIn();
             view.append(el("p", { className: "problem", role: "alert" }, "To be safe, sign in once more and then delete your account."));
             return;
           }
@@ -266,10 +315,10 @@
 
   if (pass) {
     next().catch((error) => {
-      askEmail();
+      askSignIn();
       if (error instanceof Problem) view.append(el("p", { className: "problem", role: "alert" }, inWords(error)));
     });
   } else {
-    askEmail();
+    askSignIn();
   }
 })();

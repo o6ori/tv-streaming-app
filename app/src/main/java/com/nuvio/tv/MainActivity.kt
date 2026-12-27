@@ -177,7 +177,6 @@ import com.nuvio.tv.core.sync.StartupSyncService
 import com.nuvio.tv.core.tracking.TrackingProgressRefreshCoordinator
 import com.nuvio.tv.core.tracking.TrackingRefreshIntent
 import com.nuvio.tv.core.tracking.resumeRefreshIntent
-import com.nuvio.tv.data.local.AppOnboardingDataStore
 import com.nuvio.tv.data.local.AuthSessionNoticeDataStore
 import com.nuvio.tv.data.local.ExperienceModeDataStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
@@ -215,7 +214,7 @@ import com.nuvio.tv.ui.navigation.Screen
 import com.nuvio.tv.ui.navigation.rememberNavSessionViewModelStoreOwner
 import com.nuvio.tv.ui.screens.calendar.openCalendarWatchTarget
 import com.nuvio.tv.ui.membership.LocalMemberAccess
-import com.nuvio.tv.ui.screens.account.AuthQrSignInScreen
+import com.nuvio.tv.ui.screens.account.SignInScreen
 import com.nuvio.tv.ui.screens.addon.EssentialAddonSetupScreen
 import com.nuvio.tv.ui.screens.profile.ProfileSelectionScreen
 import com.nuvio.tv.ui.theme.NuvioComponents
@@ -261,6 +260,8 @@ val LocalRootContentInset = compositionLocalOf { 0.dp }
 val LocalRootRoutes = compositionLocalOf<Set<String>> { emptySet() }
 val LocalContentFocusRequester = compositionLocalOf { FocusRequester.Default }
 
+/** After signing in, the longest wait for the account's profiles; past it the app opens and they come later. */
+private const val JOIN_ACCOUNT_WAIT_MS = 15_000L
 private const val SIDEBAR_AUTO_COLLAPSE_DELAY_MS = 3_000L
 private const val FIRST_TRACKER_REFRESH_DELAY_MS = 8_000L
 private const val SIDEBAR_FOCUS_RECOVERY_ATTEMPTS = 15
@@ -357,8 +358,6 @@ open class MainActivity : ComponentActivity() {
     @Inject
     lateinit var authManager: AuthManager
 
-    @Inject
-    lateinit var backupSignInOffer: com.nuvio.tv.core.backup.BackupSignInOffer
 
     @Inject
     lateinit var backupPartialNotice: com.nuvio.tv.core.backup.BackupPartialNotice
@@ -369,8 +368,6 @@ open class MainActivity : ComponentActivity() {
     @Inject
     lateinit var authSessionNoticeDataStore: AuthSessionNoticeDataStore
 
-    @Inject
-    lateinit var appOnboardingDataStore: AppOnboardingDataStore
 
     @Inject
     lateinit var avatarRepository: AvatarRepository
@@ -570,14 +567,17 @@ open class MainActivity : ComponentActivity() {
             var hasSelectedProfileThisSession by rememberSaveable { mutableStateOf(false) }
             var startProfileChecked by rememberSaveable { mutableStateOf(false) }
             var v2ProfilePickerRequested by rememberSaveable { mutableStateOf(false) }
-            var onboardingCompletedThisSession by remember { mutableStateOf(false) }
-            var onboardingProfileSyncInProgress by remember { mutableStateOf(false) }
-            val hasSeenAuthQrFlow = remember(appOnboardingDataStore) {
-                appOnboardingDataStore.hasSeenAuthQrOnFirstLaunch.map<Boolean, Boolean?> { it }
-            }
-            val hasSeenAuthQrOnFirstLaunch by hasSeenAuthQrFlow.collectAsState(initial = null)
+            var signInShown by remember { mutableStateOf(false) }
+            val signInGate = remember { com.nuvio.tv.core.account.SignInGate() }
+            val signedOutByPerson by authManager.signedOutByPerson.collectAsState()
             val authState by authManager.authState.collectAsState()
-            var authWaitOver by remember { mutableStateOf(false) }
+            // Only PINs kept by the account need its answer; with PINs on this TV, a signed-in TV opens with what it has.
+            var authWaitOver by remember {
+                mutableStateOf(
+                    !com.nuvio.tv.core.build.AppScope.ACCOUNT_PINS &&
+                        com.nuvio.tv.core.sync.AccountPendingChanges.lastAccount(applicationContext) != null
+                )
+            }
             val authLoading = authState is AuthState.Loading
             LaunchedEffect(authLoading) {
                 if (!authLoading || authWaitOver) return@LaunchedEffect
@@ -588,7 +588,6 @@ open class MainActivity : ComponentActivity() {
                 kotlinx.coroutines.delay(com.nuvio.tv.core.profile.ProfileStartGate.AUTH_WAIT_MS)
                 authWaitOver = true
             }
-            var backupSignInPrompt by remember { mutableStateOf(backupSignInOffer.pending) }
             val backupPartlyRestored by backupPartialNotice.visible.collectAsState()
             val context = LocalContext.current
 
@@ -605,11 +604,15 @@ open class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(hasSeenAuthQrOnFirstLaunch, authState) {
-                if (hasSeenAuthQrOnFirstLaunch == false && authState is AuthState.FullAccount) {
-                    appOnboardingDataStore.setHasSeenAuthQrOnFirstLaunch(true)
-                    onboardingCompletedThisSession = true
+            // Coming from the sign-in page, the account's profiles are fetched before the profile list or Home shows.
+            val joiningAccount = signInShown && authState is AuthState.FullAccount
+            LaunchedEffect(joiningAccount) {
+                if (!joiningAccount) return@LaunchedEffect
+                kotlinx.coroutines.withTimeoutOrNull(JOIN_ACCOUNT_WAIT_MS) {
+                    while (profileSyncService.pullFromRemote().isFailure) delay(1_000)
                 }
+                signInGate.inside = true
+                signInShown = false
             }
 
             val activeProfileId by profileManager.activeProfileId.collectAsState()
@@ -963,15 +966,6 @@ open class MainActivity : ComponentActivity() {
                         dimPercent = screensaverDimPercent
                     )
 
-                    if (hasSeenAuthQrOnFirstLaunch == null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .startPictureOr(startPicture, NuvioTheme.colors.Background)
-                        )
-                        return@Surface
-                    }
-
                     if (com.nuvio.tv.core.profile.ProfileStartGate.holdStartScreen(
                             authLoading, activeProfileHasPin, startProfileChecked, authWaitOver
                         )
@@ -994,68 +988,25 @@ open class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    val showBackupSignIn = com.nuvio.tv.core.backup.BackupSignInOffer.shouldShow(
-                        backupSignInPrompt, hasSeenAuthQrOnFirstLaunch, authState is AuthState.SignedOut
-                    )
-                    LaunchedEffect(showBackupSignIn) {
-                        if (showBackupSignIn) backupSignInOffer.clear()
-                    }
-                    if (showBackupSignIn) {
-                        com.nuvio.tv.ui.screens.backup.BackupSignInPrompt(
-                            onSignIn = {
-                                backupSignInPrompt = false
-                                lifecycleScope.launch { appOnboardingDataStore.setHasSeenAuthQrOnFirstLaunch(false) }
-                            },
-                            onNotNow = { backupSignInPrompt = false }
-                        )
-                    }
-
-                    if (
-                        hasSeenAuthQrOnFirstLaunch == false &&
-                        authState !is AuthState.FullAccount &&
-                        !onboardingCompletedThisSession
-                    ) {
-                        SideEffect { startPicture.end() }
-                        AuthQrSignInScreen(
-                            onBackPress = { finish() },
-                            onContinue = {
-                                lifecycleScope.launch {
-                                    val shouldRunRemoteOnboardingSync =
-                                        authManager.authState.value is AuthState.FullAccount
-
-                                    if (shouldRunRemoteOnboardingSync) {
-                                        if (onboardingProfileSyncInProgress) return@launch
-                                        onboardingProfileSyncInProgress = true
-                                        val maxAttempts = 3
-                                        var synced = false
-                                        for (attempt in 0 until maxAttempts) {
-                                            val result = profileSyncService.pullFromRemote()
-                                            if (result.isSuccess) {
-                                                synced = true
-                                                break
-                                            }
-                                            if (attempt < maxAttempts - 1) {
-                                                delay(1_000)
-                                            }
-                                        }
-                                        if (!synced) {
-                                            android.util.Log.w(
-                                                "MainActivity",
-                                                "Onboarding profile sync failed after retries; continuing"
-                                            )
-                                        }
-                                    }
-                                    appOnboardingDataStore.setHasSeenAuthQrOnFirstLaunch(true)
-                                    onboardingCompletedThisSession = true
-                                    onboardingProfileSyncInProgress = false
-                                }
-                                if (authManager.authState.value is AuthState.FullAccount) {
-                                    startupSyncService.requestSyncNow()
-                                }
+                    val needsSignIn = com.nuvio.tv.core.account.showsSignIn(
+                        authState, signInGate.inside, signedOutByPerson
+                    ) && !signInGate.withoutThisTime
+                    if (needsSignIn || joiningAccount) {
+                        SideEffect {
+                            startPicture.end()
+                            signInShown = true
+                        }
+                        SignInScreen(
+                            onBack = { finish() },
+                            joining = joiningAccount,
+                            onWithoutThisTime = {
+                                signInGate.withoutThisTime = true
+                                signInShown = false
                             }
                         )
                         return@Surface
                     }
+                    SideEffect { signInGate.inside = true }
 
                     val shouldShowProfileSelection = com.nuvio.tv.core.profile.ProfileStartGate.showPicker(
                         hasSelectedProfileThisSession, profiles.size, activeProfileHasPin, v2ProfilePickerRequested

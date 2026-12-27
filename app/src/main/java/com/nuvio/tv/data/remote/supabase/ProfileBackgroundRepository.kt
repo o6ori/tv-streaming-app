@@ -61,6 +61,7 @@ class ProfileBackgroundRepository @Inject constructor(
     private var remoteLoaded = false
 
     fun ensureLoaded() {
+        if (!com.nuvio.tv.core.build.AppScope.ACCOUNT_EXTRAS) return
         hydrateFromCacheIfNeeded()
         if (remoteLoaded || catalogLoadJob?.isActive == true) return
         catalogLoadJob = scope.launch {

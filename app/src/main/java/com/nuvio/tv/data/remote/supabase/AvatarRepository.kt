@@ -91,7 +91,7 @@ class AvatarRepository @Inject constructor(
 
     suspend fun getAvatarCatalog(hasMemberAccess: Boolean = false): List<AvatarCatalogItem> {
         // The pictures come from the account service; without one there are none.
-        if (!com.nuvio.tv.core.build.AppScope.CLOUD_ACCOUNT) return emptyList()
+        if (!com.nuvio.tv.core.build.AppScope.ACCOUNT_EXTRAS) return emptyList()
         val hadStandardCache = cachedStandardCatalog != null
         val standardCatalog = getStandardAvatarCatalog()
         if (hadStandardCache) refreshStandardCatalogInBackground()

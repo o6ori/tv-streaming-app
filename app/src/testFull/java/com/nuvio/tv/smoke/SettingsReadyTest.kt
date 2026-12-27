@@ -28,7 +28,7 @@ class SettingsReadyTest : AppWalk() {
             app.picture("set1-settings")
             assertTrue("made ready", waited < 300)
             // The menu entry that takes the remote changes; the page it opens on was there already.
-            assertEquals("built by the press", 0, built("ProfileSettingsContent"))
+            assertEquals("built by the press", 0, built("AccountSettingsContent"))
             app.press(KeyEvent.KEYCODE_DPAD_DOWN, 10)
             app.press(KeyEvent.KEYCODE_DPAD_DOWN, 10)
             app.picture("set2-down")
@@ -56,7 +56,7 @@ class SettingsReadyTest : AppWalk() {
             repeat(6) { app.press(KeyEvent.KEYCODE_DPAD_RIGHT, 2) }
             app.press(KeyEvent.KEYCODE_DPAD_CENTER, 40)
             app.picture("set6-at-once")
-            assertEquals(listOf("settings profiles"), trail())
+            assertEquals(listOf("settings account"), trail())
             app.press(KeyEvent.KEYCODE_DPAD_UP, 30)
             app.picture("set7-search")
             assertEquals("settings search", trail().last())

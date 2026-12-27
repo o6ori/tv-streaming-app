@@ -25,3 +25,5 @@ Failed once in a full run and passed alone: `CalendarRefresherTest`, `PlayerSett
 `TraktLibraryServiceDiskCacheTest` (waits one or two seconds of real time).
 `SubtitleCredentialScopeTest` (3, the local test server closed its connection), on 2026-12-26.
 `PlayerMemoryReporterThreadTest` (reads the thread's name a moment before the coroutine library has put it back), on 2026-12-26.
+`SportsViewModelTest` (a different one each time; its background work outlives a test), `RowStepTest` and `RowsWalkTest`
+(on a busy machine), on 2026-12-27.

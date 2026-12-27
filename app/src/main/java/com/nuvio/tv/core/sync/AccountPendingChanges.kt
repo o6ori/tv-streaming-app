@@ -9,6 +9,7 @@ import javax.inject.Singleton
 
 private const val PREFERENCES_NAME = "account_pending_changes"
 private const val LAST_ACCOUNT_KEY = "lastAccount"
+private const val JOINED_ACCOUNT_KEY = "joinedAccount"
 
 /** Account data that is kept on the box and copied to the account. */
 enum class AccountSurface(internal val key: String) {
@@ -16,7 +17,9 @@ enum class AccountSurface(internal val key: String) {
     COLLECTIONS("collections"),
     PLUGINS("plugins"),
     HOME_LAYOUT("home"),
-    PROVIDER_KEYS("keys")
+    PROVIDER_KEYS("keys"),
+    PROFILES("profiles"),
+    PROFILE_REMOVED("removed")
 }
 
 internal data class AccountPendingChange(val ownerUserId: String, val sequence: Long)
@@ -52,6 +55,14 @@ class AccountPendingChanges @Inject constructor(
             val wanted = value?.takeIf { it.isNotEmpty() }
             if (preferences.getString(LAST_ACCOUNT_KEY, null) == wanted) return@synchronized
             preferences.edit().apply { if (wanted == null) remove(LAST_ACCOUNT_KEY) else putString(LAST_ACCOUNT_KEY, wanted) }.apply()
+        }
+
+    /** The account this TV's profiles have been added to. From then on the account's list is the list. */
+    var joinedAccount: String?
+        get() = synchronized(lock) { preferences.getString(JOINED_ACCOUNT_KEY, null) }
+        // Written at once: a restore restarts the app right after.
+        set(value) = synchronized(lock) {
+            if (preferences.getString(JOINED_ACCOUNT_KEY, null) != value) preferences.edit().putString(JOINED_ACCOUNT_KEY, value).commit()
         }
 
     internal fun pending(surface: AccountSurface, profileId: Int? = null): AccountPendingChange? = synchronized(lock) {

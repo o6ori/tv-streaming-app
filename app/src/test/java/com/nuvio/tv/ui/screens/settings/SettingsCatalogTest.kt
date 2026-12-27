@@ -17,6 +17,7 @@ class SettingsCatalogTest {
 
         assertEquals(
             listOf(
+                SettingsCategory.ACCOUNT,
                 SettingsCategory.PROFILES,
                 SettingsCategory.APPEARANCE,
                 SettingsCategory.LAYOUT,
@@ -98,7 +99,7 @@ class SettingsCatalogTest {
 
         assertEquals(
             listOf(
-                SettingsCategory.PROFILES,
+                SettingsCategory.ACCOUNT,
                 SettingsCategory.APPEARANCE,
                 SettingsCategory.CONTENT_DISCOVERY,
                 SettingsCategory.INTEGRATION,
@@ -121,11 +122,11 @@ class SettingsCatalogTest {
     }
 
     @Test
-    fun `the menu has at most eight entries in every configuration`() {
+    fun `the menu has at most nine entries, all that fit on the screen, in every configuration`() {
         listOf(true, false).forEach { primary ->
             listOf(true, false).forEach { essential ->
                 val menu = visibleSettingsCategories(primary, essential, isDebugBuild = true, reportsAvailable = true).menuEntries()
-                assertTrue("$menu", menu.size <= 8)
+                assertTrue("$menu", menu.size <= 9)
                 assertEquals(SettingsCategory.MORE, menu.last())
             }
         }

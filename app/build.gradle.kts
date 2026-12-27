@@ -56,6 +56,17 @@ fun resolveProperty(dev: Properties, local: Properties, key: String, fallback: S
         ?: fallback
 }
 
+// Curtain's own account server. The address and this key are public: every copy of the app carries them, and the
+// server's rules decide what a signed-in person may read. An own server goes into local.properties.
+val accountServer = mapOf(
+    "NUVIO_SUPABASE_URL" to "https://frznttpagqjnabdftohp.supabase.co",
+    "NUVIO_SUPABASE_ANON_KEY" to "sb_publishable_TIV3Kff6VgWP3YiU0Zq7eg_3Jr_lNzh",
+    "TV_LOGIN_WEB_BASE_URL" to "https://o6ori.github.io/tv-streaming-app/"
+)
+
+fun accountServerField(dev: Properties, local: Properties, key: String): String =
+    buildConfigString(resolveProperty(dev, local, key, accountServer.getValue(key)))
+
 fun buildConfigString(value: String): String {
     return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 }
@@ -162,7 +173,7 @@ android {
         buildConfigField("String", "WETRAKR_CLIENT_ID", buildConfigString(resolveProperty(devProperties, localProperties, "WETRAKR_CLIENT_ID")))
         buildConfigField("String", "TMDB_API_KEY", "\"${localProperties.getProperty("TMDB_API_KEY", "")}\"")
         buildConfigField("String", "TVDB_API_KEY", "\"${localProperties.getProperty("TVDB_API_KEY", "")}\"")
-        buildConfigField("String", "TV_LOGIN_WEB_BASE_URL", "\"${localProperties.getProperty("TV_LOGIN_WEB_BASE_URL", "")}\"")
+        buildConfigField("String", "TV_LOGIN_WEB_BASE_URL", accountServerField(Properties(), localProperties, "TV_LOGIN_WEB_BASE_URL"))
         buildConfigField("String", "DEVICE_LOGIN_WEB_BASE_URL", "\"${localProperties.getProperty("DEVICE_LOGIN_WEB_BASE_URL", "")}\"")
         buildConfigField("boolean", "SCOUT_ENABLED", localProperties.getProperty("SCOUT_ENABLED", "true").toBoolean().toString())
         buildConfigField("boolean", "DOVI_NATIVE_ENABLED", enableDoviNative.toString())
@@ -240,10 +251,10 @@ android {
             buildConfigField("boolean", "IS_DEBUG_BUILD", "true")
 
             // Dev environment (from local.dev.properties)
-            buildConfigField("String", "SUPABASE_URL", buildConfigString(resolveProperty(devProperties, localProperties, "NUVIO_SUPABASE_URL")))
-            buildConfigField("String", "SUPABASE_ANON_KEY", buildConfigString(resolveProperty(devProperties, localProperties, "NUVIO_SUPABASE_ANON_KEY")))
+            buildConfigField("String", "SUPABASE_URL", accountServerField(devProperties, localProperties, "NUVIO_SUPABASE_URL"))
+            buildConfigField("String", "SUPABASE_ANON_KEY", accountServerField(devProperties, localProperties, "NUVIO_SUPABASE_ANON_KEY"))
             buildConfigField("String", "SUPABASE_FALLBACK_URL", buildConfigString(resolveProperty(devProperties, localProperties, "NUVIO_SUPABASE_FALLBACK_URL")))
-            buildConfigField("String", "TV_LOGIN_WEB_BASE_URL", "\"${devProperties.getProperty("TV_LOGIN_WEB_BASE_URL", "")}\"")
+            buildConfigField("String", "TV_LOGIN_WEB_BASE_URL", accountServerField(devProperties, localProperties, "TV_LOGIN_WEB_BASE_URL"))
             buildConfigField("String", "DEVICE_LOGIN_WEB_BASE_URL", "\"${devProperties.getProperty("DEVICE_LOGIN_WEB_BASE_URL", "")}\"")
             buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${devProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
             buildConfigField("String", "INTRODB_API_URL", "\"${devProperties.getProperty("INTRODB_API_URL", "https://api.introdb.app/")}\"")
@@ -274,10 +285,10 @@ android {
             buildConfigField("boolean", "IS_DEBUG_BUILD", "false")
 
             // Production environment (from local.properties)
-            buildConfigField("String", "SUPABASE_URL", buildConfigString(localProperties.getProperty("NUVIO_SUPABASE_URL", "")))
-            buildConfigField("String", "SUPABASE_ANON_KEY", buildConfigString(localProperties.getProperty("NUVIO_SUPABASE_ANON_KEY", "")))
+            buildConfigField("String", "SUPABASE_URL", accountServerField(Properties(), localProperties, "NUVIO_SUPABASE_URL"))
+            buildConfigField("String", "SUPABASE_ANON_KEY", accountServerField(Properties(), localProperties, "NUVIO_SUPABASE_ANON_KEY"))
             buildConfigField("String", "SUPABASE_FALLBACK_URL", buildConfigString(localProperties.getProperty("NUVIO_SUPABASE_FALLBACK_URL", "")))
-            buildConfigField("String", "TV_LOGIN_WEB_BASE_URL", "\"${localProperties.getProperty("TV_LOGIN_WEB_BASE_URL", "")}\"")
+            buildConfigField("String", "TV_LOGIN_WEB_BASE_URL", accountServerField(Properties(), localProperties, "TV_LOGIN_WEB_BASE_URL"))
             buildConfigField("String", "DEVICE_LOGIN_WEB_BASE_URL", "\"${localProperties.getProperty("DEVICE_LOGIN_WEB_BASE_URL", "")}\"")
             buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
             buildConfigField("String", "INTRODB_API_URL", "\"${localProperties.getProperty("INTRODB_API_URL", "https://api.introdb.app/")}\"")
@@ -386,6 +397,10 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
+        // A few tests fill hundreds of megabytes, and Gradle gives its test process half a gigabyte.
+        unitTests.all { it.maxHeapSize = "2g" }
+        // No test ever talks to the real account server.
+        unitTests.all { it.systemProperty("curtain.test.accountServer", System.getenv("CURTAIN_ACCOUNT_SERVER") ?: "http://127.0.0.1:1") }
         // Robolectric's Android jars, for a machine that can't reach Maven Central itself.
         providers.gradleProperty("robolectricJars").orNull?.let { jars ->
             unitTests.all {

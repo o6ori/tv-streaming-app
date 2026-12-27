@@ -18,6 +18,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.MainActivity
+import com.nuvio.tv.core.account.SignInGate
 import com.nuvio.tv.core.setup.FirstRunStatus
 import com.nuvio.tv.data.local.backupOnboardingStore
 import com.nuvio.tv.launcher.AppIconDefault
@@ -39,8 +40,11 @@ abstract class AppWalk {
         addon: () -> PretendAddon = { PretendAddon() },
         firstRun: FirstRunStatus? = FirstRunStatus.OVER,
         skipped: Set<String> = emptySet(),
+        /** Whether the app asks to sign in, as it does for everyone; the other walks go past it. */
+        signsIn: Boolean = false,
         steps: (ActivityScenario<AppIconDefault>) -> Unit
     ) {
+        if (!signsIn) System.setProperty(SignInGate.TEST_WITHOUT, "yes") else System.clearProperty(SignInGate.TEST_WITHOUT)
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         // Kept for as long as the process runs: the last walk's sources, whose server is gone.
         com.nuvio.tv.core.stream.StreamPrefetchCache.updatePolicy(profile = -1, enabled = false)

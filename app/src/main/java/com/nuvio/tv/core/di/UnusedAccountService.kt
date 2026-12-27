@@ -8,8 +8,8 @@ import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
- * The account service's parts for an app without accounts. Building the real client takes a large share of a cold start
- * and dozens of classes ask for one of its parts, so each part is built only when something really calls it.
+ * Building the account client takes a large share of a cold start and dozens of classes ask for one of its parts, so each
+ * part is built only when something really calls it: in an app without accounts, never.
  */
 internal object UnusedAccountService {
     inline fun <reified T : Any> onFirstUse(noinline build: () -> T): T = onFirstUse(T::class.java, { null }, build)

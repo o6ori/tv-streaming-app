@@ -8,6 +8,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.R
 import com.nuvio.tv.core.auth.AuthManager
+import com.nuvio.tv.data.remote.supabase.DeviceLoginStartResult
+import com.nuvio.tv.core.auth.isServerOutOfReach
 import com.nuvio.tv.core.auth.diagnostics.AuthDiagnosticsSession
 import com.nuvio.tv.core.logging.bodySnippetForLog
 import com.nuvio.tv.core.logging.diagnosticSummary
@@ -60,7 +62,7 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
 private const val TAG = "AccountViewModel"
-private const val QR_ENDPOINT_START = "/rest/v1/rpc/start_device_login_session"
+private const val QR_ENDPOINT_START = "/rest/v1/rpc/start_tv_login_session"
 private const val QR_ENDPOINT_POLL = "/rest/v1/rpc/poll_tv_login_session"
 private const val QR_ENDPOINT_EXCHANGE = "/functions/v1/tv-logins-exchange"
 private val qrLoginTraceCounter = AtomicLong(0L)
@@ -100,7 +102,11 @@ class AccountViewModel @Inject constructor(
     private var activeQrLoginTraceId: Long? = null
     private var activeQrLoginDiagnostics: AuthDiagnosticsSession? = null
     private var qrLoginPollAttempt: Int = 0
+    private var qrLoginPollFailures: Int = 0
     private var qrLoginExchangeInFlight: Boolean = false
+
+    /** Where the account is managed: disconnect a TV, download the data, delete the account. */
+    val signInPageAddress: String get() = com.nuvio.tv.BuildConfig.TV_LOGIN_WEB_BASE_URL
 
     val usesEmailPasswordLogin: Boolean
         get() = serverConfiguration.isCustom && serverConfiguration.capabilities.emailPasswordAuth
@@ -248,16 +254,10 @@ class AccountViewModel @Inject constructor(
         }
     }
 
-    fun signOut() {
+    fun signOut(clearTv: Boolean = false) {
         viewModelScope.launch {
-            authManager.signOut()
-            _uiState.update { it.copy(connectedStats = null, isStatsLoading = false) }
-        }
-    }
-
-    fun continueWithoutAccount() {
-        viewModelScope.launch {
-            authManager.continueWithoutAccount()
+            // Signing out goes on when the page that asked for it closes.
+            withContext(kotlinx.coroutines.NonCancellable) { authManager.signOut(clearTv = clearTv) }
             _uiState.update { it.copy(connectedStats = null, isStatsLoading = false) }
         }
     }
@@ -335,24 +335,34 @@ class AccountViewModel @Inject constructor(
                     qrLoginVerificationUri = null,
                     qrLoginNonce = nonce,
                     qrLoginBitmap = null,
+                    qrLoginApproved = false,
+                    serverOutOfReach = false,
                     qrLoginStatus = context.getString(R.string.qr_login_preparing),
                     qrLoginExpiresAtMillis = null
                 )
             }
-            Log.d(TAG, "QR_LOGIN[$traceId] start_device_login_session call begin")
-            authManager.startDeviceLoginSession(
+            Log.d(TAG, "QR_LOGIN[$traceId] start_tv_login_session call begin")
+            authManager.startTvLoginSession(
                 deviceNonce = nonce,
                 deviceName = Build.MODEL,
-                deviceType = "tv",
-                redirectBaseUrl = serverConfiguration.deviceLoginWebBaseUrl.orEmpty(),
-                legacyRedirectBaseUrl = serverConfiguration.tvLoginWebBaseUrl.orEmpty(),
+                redirectBaseUrl = serverConfiguration.tvLoginWebBaseUrl.orEmpty(),
                 traceId = traceId,
                 diagnostics = diagnostics
-            ).fold(
+            ).map { started ->
+                DeviceLoginStartResult(
+                    deviceCode = started.code,
+                    userCode = started.code,
+                    // The code rides behind the # of the page's address, where no server sees it.
+                    verificationUri = started.webUrl.substringBefore('#'),
+                    verificationUriComplete = started.webUrl,
+                    expiresAt = started.expiresAt,
+                    pollIntervalSeconds = started.pollIntervalSeconds
+                )
+            }.fold(
                 onSuccess = { result ->
                     val expiresAtMillis = parseTimestampMillis(result.expiresAt)
                     if (result.deviceCode.isBlank() || result.userCode.isBlank() || result.verificationUriComplete.isBlank()) {
-                        Log.w(TAG, "QR_LOGIN[$traceId] start_device_login_session returned incomplete data deviceCodeBlank=${result.deviceCode.isBlank()} userCodeBlank=${result.userCode.isBlank()} urlBlank=${result.verificationUriComplete.isBlank()}")
+                        Log.w(TAG, "QR_LOGIN[$traceId] start_tv_login_session returned incomplete data deviceCodeBlank=${result.deviceCode.isBlank()} userCodeBlank=${result.userCode.isBlank()} urlBlank=${result.verificationUriComplete.isBlank()}")
                     }
                     val qrStartedAtMs = SystemClock.elapsedRealtime()
                     val qrBitmap = withContext(Dispatchers.Default) {
@@ -366,7 +376,7 @@ class AccountViewModel @Inject constructor(
                     if (activeQrLoginTraceId != traceId) return@launch
                     Log.d(
                         TAG,
-                        "QR_LOGIN[$traceId] start_device_login_session ok totalElapsedMs=${SystemClock.elapsedRealtime() - startedAtMs} deviceCode=${result.deviceCode.rawForLog()} userCode=${result.userCode.rawForLog()} url=${result.verificationUriComplete.urlForLog()} urlLength=${result.verificationUriComplete.length} legacy=${result.legacy} expiresAt=${result.expiresAt} expiresAtMs=${expiresAtMillis ?: "-"} pollInterval=${result.pollIntervalSeconds} qrBitmap=${qrBitmap != null} qrElapsedMs=${SystemClock.elapsedRealtime() - qrStartedAtMs}"
+                        "QR_LOGIN[$traceId] start_tv_login_session ok totalElapsedMs=${SystemClock.elapsedRealtime() - startedAtMs} deviceCode=${result.deviceCode.rawForLog()} userCode=${result.userCode.rawForLog()} url=${result.verificationUriComplete.urlForLog()} urlLength=${result.verificationUriComplete.length} legacy=${result.legacy} expiresAt=${result.expiresAt} expiresAtMs=${expiresAtMillis ?: "-"} pollInterval=${result.pollIntervalSeconds} qrBitmap=${qrBitmap != null} qrElapsedMs=${SystemClock.elapsedRealtime() - qrStartedAtMs}"
                     )
                     _uiState.update {
                         it.copy(
@@ -384,13 +394,14 @@ class AccountViewModel @Inject constructor(
                     startQrLoginPolling()
                 },
                 onFailure = { e ->
-                    Log.e(TAG, "QR_LOGIN[$traceId] start_device_login_session failed totalElapsedMs=${SystemClock.elapsedRealtime() - startedAtMs} error=${e.diagnosticSummary()}", e.forLog())
-                    diagnostics.finishFailure("start_device_login_session_failed", QR_ENDPOINT_START, error = e)
+                    Log.e(TAG, "QR_LOGIN[$traceId] start_tv_login_session failed totalElapsedMs=${SystemClock.elapsedRealtime() - startedAtMs} error=${e.diagnosticSummary()}", e.forLog())
+                    diagnostics.finishFailure("start_tv_login_session_failed", QR_ENDPOINT_START, error = e)
                     activeQrLoginDiagnostics = null
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            error = userFriendlyError(e),
+                            error = signInError(e),
+                            serverOutOfReach = isServerOutOfReach(e),
                             qrLoginStatus = context.getString(R.string.qr_login_start_failed)
                         )
                     }
@@ -424,16 +435,14 @@ class AccountViewModel @Inject constructor(
             qrLoginExchangeInFlight = true
             val startedAtMs = SystemClock.elapsedRealtime()
             Log.d(TAG, "QR_LOGIN[${traceId ?: "-"}] exchange begin code=${code.rawForLog()} nonce=${nonce.rawForLog()} auth=${current.authState.nameForLog()}")
-            _uiState.update { it.copy(isLoading = true, error = null, qrLoginStatus = context.getString(R.string.qr_login_signing_in)) }
+            _uiState.update { it.copy(isLoading = true, error = null, qrLoginApproved = true, qrLoginStatus = context.getString(R.string.qr_login_signing_in)) }
             try {
                 authManager.exchangeTvLoginSession(code = code, deviceNonce = nonce, traceId = traceId, diagnostics = diagnostics).fold(
                     onSuccess = {
                         Log.d(TAG, "QR_LOGIN[${traceId ?: "-"}] exchange ok elapsedMs=${SystemClock.elapsedRealtime() - startedAtMs}")
                         diagnostics?.finishSuccess("qr_login_completed")
                         if (activeQrLoginDiagnostics === diagnostics) activeQrLoginDiagnostics = null
-                        pullRemoteData().onFailure { e ->
-                            Log.e(TAG, "QR_LOGIN[${traceId ?: "-"}] exchange pullRemoteData failed, continuing error=${e.diagnosticSummary()}", e.forLog())
-                        }
+                        // The first sync starts by itself once the account is there, see StartupSyncService.
                         loadConnectedStats()
                         _uiState.update { it.copy(isLoading = false, qrLoginStatus = context.getString(R.string.qr_login_success)) }
                     },
@@ -444,7 +453,8 @@ class AccountViewModel @Inject constructor(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                error = userFriendlyError(e),
+                                error = signInError(e),
+                                qrLoginApproved = false,
                                 qrLoginStatus = context.getString(R.string.qr_login_exchange_failed)
                             )
                         }
@@ -478,7 +488,8 @@ class AccountViewModel @Inject constructor(
                 qrLoginNonce = null,
                 qrLoginBitmap = null,
                 qrLoginStatus = null,
-                qrLoginExpiresAtMillis = null
+                qrLoginExpiresAtMillis = null,
+                qrLoginApproved = false
             )
         }
     }
@@ -603,6 +614,19 @@ class AccountViewModel @Inject constructor(
         }
     }
 
+    /** The TV shows a new code after each of these, so they only say what a person can do. */
+    private fun signInError(e: Throwable): String {
+        Log.w(TAG, "Signing in failed: ${e.message.orEmpty().withoutRequestSecrets().bodySnippetForLog()}")
+        val asked = e.message.orEmpty().lowercase()
+        return context.getString(
+            when {
+                isServerOutOfReach(e) -> R.string.sign_in_out_of_reach
+                "too_many_requests" in asked || "rate limit" in asked -> R.string.account_error_rate_limited
+                else -> R.string.sign_in_failed
+            }
+        )
+    }
+
     private fun userFriendlyError(e: Throwable): String {
         val raw = e.message ?: ""
         val message = raw.lowercase()
@@ -663,6 +687,7 @@ class AccountViewModel @Inject constructor(
         cancelQrLoginPolling()
         val traceId = activeQrLoginTraceId
         qrLoginPollAttempt = 0
+        qrLoginPollFailures = 0
         Log.d(TAG, "QR_LOGIN[${traceId ?: "-"}] polling started intervalSeconds=${_uiState.value.qrLoginPollIntervalSeconds.coerceAtLeast(2)} code=${_uiState.value.qrLoginCode.rawForLog()}")
         qrLoginPollJob = viewModelScope.launch {
             while (isActive) {
@@ -703,6 +728,7 @@ class AccountViewModel @Inject constructor(
         Log.d(TAG, "QR_LOGIN[${traceId ?: "-"}] poll attempt=$attempt begin code=${code.rawForLog()} nonce=${nonce.rawForLog()}")
         authManager.pollTvLoginSession(code = code, deviceNonce = nonce, traceId = traceId, attempt = attempt, diagnostics = diagnostics).fold(
             onSuccess = { result ->
+                qrLoginPollFailures = 0
                 val normalizedStatus = result.status.lowercase()
                 val expiresAtMillis = result.expiresAt?.let(::parseTimestampMillis)
                 Log.d(TAG, "QR_LOGIN[${traceId ?: "-"}] poll attempt=$attempt ok status=${result.status} normalized=$normalizedStatus expiresAt=${result.expiresAt ?: "-"} expiresAtMs=${expiresAtMillis ?: "-"} nextInterval=${result.pollIntervalSeconds ?: current.qrLoginPollIntervalSeconds} elapsedMs=${SystemClock.elapsedRealtime() - startedAtMs}")
@@ -729,15 +755,18 @@ class AccountViewModel @Inject constructor(
                         cancelQrLoginPolling()
                         diagnostics?.finishTerminal(status = normalizedStatus, reason = "qr_login_$normalizedStatus", failingEndpoint = QR_ENDPOINT_POLL)
                         if (activeQrLoginDiagnostics === diagnostics) activeQrLoginDiagnostics = null
+                        // The page may stay open for hours; it always shows a code that works.
+                        startQrLogin()
                     }
                 }
             },
             onFailure = { e ->
+                if (e !is kotlinx.coroutines.CancellationException && ++qrLoginPollFailures < QR_POLL_FAILURES_BEFORE_GIVING_UP) return@fold
                 Log.e(TAG, "QR_LOGIN[${traceId ?: "-"}] poll attempt=$attempt failed elapsedMs=${SystemClock.elapsedRealtime() - startedAtMs} error=${e.diagnosticSummary()}", e.forLog())
                 cancelQrLoginPolling()
                 diagnostics?.finishFailure("poll_tv_login_session_failed", QR_ENDPOINT_POLL, error = e)
                 if (activeQrLoginDiagnostics === diagnostics) activeQrLoginDiagnostics = null
-                _uiState.update { it.copy(error = userFriendlyError(e)) }
+                _uiState.update { it.copy(error = signInError(e)) }
             }
         )
     }
@@ -855,6 +884,8 @@ class AccountViewModel @Inject constructor(
         super.onCleared()
     }
 }
+
+private const val QR_POLL_FAILURES_BEFORE_GIVING_UP = 5
 
 private fun AuthState.nameForLog(): String =
     when (this) {

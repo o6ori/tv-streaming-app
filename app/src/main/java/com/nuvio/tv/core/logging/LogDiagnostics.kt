@@ -1,7 +1,8 @@
 package com.nuvio.tv.core.logging
 
+/** Codes, one-time secrets and account ids: enough to tell two apart, never enough to use one. */
 fun String?.rawForLog(): String =
-    this ?: "(null)"
+    this?.let { "${it.take(2)}…(${it.length})" } ?: "(null)"
 
 fun String?.urlForLog(): String = redactedUrlForLog()
 

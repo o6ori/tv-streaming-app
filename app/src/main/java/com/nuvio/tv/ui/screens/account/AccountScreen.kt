@@ -198,8 +198,8 @@ fun AccountScreen(
 
     if (showSignOutConfirmation) {
         AccountSignOutConfirmationDialog(
-            onConfirm = {
-                viewModel.signOut()
+            onConfirm = { clearTv ->
+                viewModel.signOut(clearTv)
                 showSignOutConfirmation = false
             },
             onDismiss = { showSignOutConfirmation = false }

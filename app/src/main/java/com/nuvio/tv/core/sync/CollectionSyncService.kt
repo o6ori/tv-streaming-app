@@ -106,7 +106,8 @@ class CollectionSyncService @Inject constructor(
             val rows = response.decodeList<SupabaseCollectionBlob>()
             val blob = rows.firstOrNull()
             if (blob == null) {
-                Log.d(TAG, "No remote collections for profile $profileId; keeping local")
+                Log.d(TAG, "The account has no collections for profile $profileId yet; sending this TV's")
+                if (collectionsDataStore.getCurrentCollections().isNotEmpty()) pushToRemote()
                 return@withContext Result.success(false)
             }
 

@@ -23,7 +23,6 @@ class BackupManager @Inject constructor(
     private val stores: BackupStores,
     val files: BackupFiles,
     private val restarter: AppRestarter,
-    private val signInOffer: BackupSignInOffer,
     private val partialNotice: BackupPartialNotice,
     private val authNotices: AuthSessionNoticeDataStore,
     private val pendingChanges: com.nuvio.tv.core.sync.AccountPendingChanges,
@@ -140,15 +139,15 @@ class BackupManager @Inject constructor(
             }
             Log.i(BackupLog.TAG, BackupLog.restored(chosen.map { it.name }, chosenSections.size, written, failed))
             markRestoredForAccount(applied.restored)
+            // Restored profiles are added to the account like those of a new TV; its list alone would remove them again.
+            if (BackupPart.PROFILES in chosen) pendingChanges.joinedAccount = null
             if (written == 0 && !(traktLeftOut && failed == 0)) throw IOException("nothing restored, $failed failed")
             if (traktLeftOut && BackupPart.SECRETS in chosen) runCatching { authNotices.markTraktLeftOutOnRestore() }
             _received.value = null
-            val offerSignIn = BackupPart.SETTINGS in parts && !stores.isSignedIn
             if (BackupRestoreChecks.isPartial(written, failed)) {
-                partialNotice.show(offerSignIn)
+                partialNotice.show()
                 return@withContext true
             }
-            if (offerSignIn) signInOffer.arm()
             restarter.restart()
         }
 

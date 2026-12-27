@@ -14,6 +14,7 @@ class MemberAccessRemoteDataSource @Inject constructor(
     private val postgrest: Postgrest
 ) {
     suspend fun getMemberAccess(): MemberAccess {
+        if (!com.nuvio.tv.core.build.AppScope.ACCOUNT_EXTRAS) return MemberAccess.None
         val remote = postgrest.rpc("get_my_member_access")
             .decodeList<MemberAccessResponse>()
             .firstOrNull()

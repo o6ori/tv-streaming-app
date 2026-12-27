@@ -27,7 +27,8 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 
 @Composable
 internal fun AccountSignOutConfirmationDialog(
-    onConfirm: () -> Unit,
+    /** True also clears this TV. */
+    onConfirm: (clearTv: Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
     val cancelFocusRequester = remember { FocusRequester() }
@@ -39,7 +40,7 @@ internal fun AccountSignOutConfirmationDialog(
     NuvioDialog(
         onDismiss = onDismiss,
         title = stringResource(R.string.account_sign_out_confirm_title),
-        subtitle = stringResource(R.string.account_sign_out_confirm_subtitle),
+        subtitle = stringResource(R.string.sign_out_body),
         suppressFirstKeyUp = false
     ) {
         Row(
@@ -55,9 +56,14 @@ internal fun AccountSignOutConfirmationDialog(
             )
             SignOutDialogButton(
                 text = stringResource(R.string.account_sign_out),
-                onClick = onConfirm,
-                destructive = true,
+                onClick = { onConfirm(false) },
                 modifier = Modifier.weight(1f)
+            )
+            SignOutDialogButton(
+                text = stringResource(R.string.sign_out_and_clear),
+                onClick = { onConfirm(true) },
+                destructive = true,
+                modifier = Modifier.weight(1.6f)
             )
         }
     }

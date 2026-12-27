@@ -20,6 +20,12 @@ If Downloader is missing from the list in step 3, check for updates under Settin
 
 If Amazon says that the installation is blocked, please don't try to get around it. Let us know which TV you have.
 
+## Sign in
+
+From version 1.0.14 on, Curtain first asks you to sign in. Scan the code on the TV with your phone's camera, make an account with your email address and a password, and press Connect for your TV. The account keeps your profiles, your list, where you stopped and your settings the same on every TV you sign in on. Your keys, links and profile PINs stay on each TV.
+
+Curtain sends no emails, so a forgotten password can't be reset. Use an email address of your own and keep the password somewhere safe. [What the account holds](https://o6ori.github.io/tv-streaming-app/privacy.html).
+
 ## First start
 
 The app opens with a short list of five steps. You can skip any of them; what is left stays at the top of Home under "Finish setting up".
@@ -37,7 +43,8 @@ Optional, on the same page: Trakt, SIMKL or AniList to keep track of what you wa
 ## Good to know
 
 - Hold OK on a card for more choices.
-- Your keys and links stay on your TV.
+- Your keys and links stay on your TV. On another TV you add them again, or restore a backup that holds them.
+- On https://o6ori.github.io/tv-streaming-app/ you can disconnect a TV, download your data or delete your account.
 - Make a backup on the phone page before you change anything big. Give it a PIN if it should include your keys.
 - Curtain looks for new versions itself and asks before it installs one. Fire TV may ask you once to allow Curtain to install apps. Don't uninstall first, because that deletes your settings.
 - If something doesn't work, the phone page has a report to send. It holds no keys, links or titles.

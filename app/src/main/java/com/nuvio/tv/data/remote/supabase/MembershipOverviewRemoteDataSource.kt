@@ -13,6 +13,7 @@ class MembershipOverviewRemoteDataSource @Inject constructor(
     private val postgrest: Postgrest
 ) {
     suspend fun getMembershipOverview(): MembershipOverview {
+        if (!com.nuvio.tv.core.build.AppScope.ACCOUNT_EXTRAS) return MembershipOverview()
         val response = postgrest.rpc("get_my_membership_overview")
             .decodeList<MembershipOverviewResponse>()
             .firstOrNull()

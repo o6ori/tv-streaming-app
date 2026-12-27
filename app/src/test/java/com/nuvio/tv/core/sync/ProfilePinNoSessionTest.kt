@@ -25,7 +25,9 @@ class ProfilePinNoSessionTest {
         profileManager = mockk(relaxed = true),
         syncClientIdentity = mockk(relaxed = true),
         offlinePinStore = pins,
-        localPins = com.nuvio.tv.core.profile.LocalProfilePins(pins)
+        localPins = com.nuvio.tv.core.profile.LocalProfilePins(pins),
+        pendingChanges = mockk(relaxed = true),
+        safetyCopy = dagger.Lazy { com.nuvio.tv.core.auth.SignOutSafetyCopy {} }
     )
 
     @Test

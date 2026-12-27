@@ -31,9 +31,9 @@ class ProfileStartGateTest {
 
     @Test
     fun `a PIN kept on this TV counts without an account`() {
-        assertFalse(ProfileStartGate.signedOut(AuthState.SignedOut, cloudAccount = false))
-        assertTrue(ProfileStartGate.signedOut(AuthState.SignedOut, cloudAccount = true))
-        assertFalse(ProfileStartGate.signedOut(AuthState.Loading, cloudAccount = true))
+        assertFalse(ProfileStartGate.signedOut(AuthState.SignedOut, accountPins = false))
+        assertTrue(ProfileStartGate.signedOut(AuthState.SignedOut, accountPins = true))
+        assertFalse(ProfileStartGate.signedOut(AuthState.Loading, accountPins = true))
         val signedOut = ProfileStartGate.signedOut(AuthState.SignedOut)
         assertEquals(true, ProfileStartGate.hasPin(signedOut, mapOf(1 to true), 1))
     }

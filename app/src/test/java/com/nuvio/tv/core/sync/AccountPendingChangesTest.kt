@@ -24,6 +24,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccountPendingChangesTest {
+    @get:org.junit.Rule(order = 0)
+    val keysSynced = com.nuvio.tv.core.account.WithKeysSynced()
+
 
     private val preferences = MemoryPreferences()
     private val context = mockk<Context> { every { getSharedPreferences(any(), any()) } returns preferences }

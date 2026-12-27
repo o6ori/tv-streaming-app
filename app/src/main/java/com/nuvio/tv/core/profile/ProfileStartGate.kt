@@ -8,9 +8,9 @@ internal object ProfileStartGate {
     /** How long the start screen waits for a returning account's sign-in before opening with what the box has. */
     const val AUTH_WAIT_MS = 6_000L
 
-    /** Signing out of a cloud account removes every PIN. Without cloud accounts a PIN lives on this TV and always counts. */
-    fun signedOut(state: AuthState, cloudAccount: Boolean = AppScope.CLOUD_ACCOUNT): Boolean =
-        cloudAccount && state is AuthState.SignedOut
+    /** Signing out removes PINs that the account keeps. A PIN that lives on this TV always counts. */
+    fun signedOut(state: AuthState, accountPins: Boolean = AppScope.ACCOUNT_PINS): Boolean =
+        accountPins && state is AuthState.SignedOut
 
     /** Null while the saved PIN states have not been read yet. */
     fun hasPin(signedOut: Boolean, savedPinStates: Map<Int, Boolean>?, profileId: Int): Boolean? =

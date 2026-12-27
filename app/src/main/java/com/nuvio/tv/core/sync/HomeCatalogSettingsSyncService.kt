@@ -196,7 +196,8 @@ class HomeCatalogSettingsSyncService @Inject constructor(
                 return@withContext Result.success(false)
             }
             if (remoteBlob == null) {
-                Log.d(TAG, "No remote row profile=$profileId; preserving local (startup is pull-only)")
+                Log.d(TAG, "The account has no home layout for profile=$profileId yet; sending this TV's")
+                if (localPayload.items.isNotEmpty()) pushToRemote(reason = "firstForAccount")
                 return@withContext Result.success(false)
             }
 

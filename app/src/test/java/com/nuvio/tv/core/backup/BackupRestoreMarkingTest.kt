@@ -86,7 +86,8 @@ class BackupRestoreMarkingTest {
             listOf("collections", "plugin_settings", "layout_settings").map { RestoredProfileStore(it, 1, BackupPart.SETTINGS) }
 
         restored.forEach { assertNotNull(it.store, BackupCatalog.spec(BackupStoreKind.PROFILE_STORE, it.store)) }
-        assertEquals(AccountSurface.entries.toSet(), restoredAccountSurfaces(restored.toSet()).map { it.first }.toSet())
+        // The profiles themselves join the account again after a restore, see BackupManager.
+        assertEquals(AccountSurface.entries.toSet() - setOf(AccountSurface.PROFILES, AccountSurface.PROFILE_REMOVED), restoredAccountSurfaces(restored.toSet()).map { it.first }.toSet())
     }
 
     @Test

@@ -397,28 +397,6 @@ internal fun BackupPartialRestorePrompt(onDone: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
-/** Asked once after a restore done while signed out. */
-@Composable
-internal fun BackupSignInPrompt(onSignIn: () -> Unit, onNotNow: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    NuvioDialog(
-        onDismiss = onNotNow,
-        title = stringResource(R.string.party_nuvio_signin),
-        subtitle = stringResource(R.string.backup_signin_prompt_body)
-    ) {
-        SettingsDialogActionRow {
-            SettingsDialogActionButton(stringResource(R.string.party_not_now), onNotNow)
-            SettingsDialogActionButton(
-                stringResource(R.string.auth_signin_title),
-                onSignIn,
-                primary = true,
-                modifier = Modifier.focusRequester(focus)
-            )
-        }
-    }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-}
-
 private fun partTitle(part: BackupPart): Int = when (part) {
     BackupPart.PROFILES -> R.string.backup_part_profiles
     BackupPart.SETTINGS -> R.string.backup_part_settings

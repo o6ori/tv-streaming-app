@@ -103,23 +103,16 @@ fun AccountSettingsContent(
             is AuthState.SignedOut -> {
                 item(key = "account_signed_out_info") {
                     Text(
-                        text = stringResource(R.string.account_sync_description),
+                        text = stringResource(R.string.sign_in_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = NuvioTheme.colors.TextSecondary
                     )
                 }
-                item(key = "account_sync_note_signed_out") {
-                    AccountInlineNote(text = stringResource(R.string.account_sync_restart_note))
-                }
                 item(key = "account_sign_in_qr") {
                     SettingsActionButton(
                         icon = Icons.Default.VpnKey,
-                        title = stringResource(
-                            if (viewModel.usesEmailPasswordLogin) R.string.account_signin_email_title else R.string.account_signin_qr_title
-                        ),
-                        subtitle = stringResource(
-                            if (viewModel.usesEmailPasswordLogin) R.string.account_signin_email_subtitle else R.string.account_signin_qr_subtitle
-                        ),
+                        title = stringResource(R.string.sign_in_title),
+                        subtitle = stringResource(R.string.sign_in_with_phone),
                         onClick = onNavigateToAuthQrSignIn,
                         modifier = if (initialFocusRequester != null) {
                             Modifier.focusRequester(initialFocusRequester)
@@ -162,7 +155,10 @@ private fun SignedInAccountSettingsContent(
                 StatusCard(label = stringResource(R.string.account_signed_in_label), value = authState.email)
             }
             item(key = "account_sync_note_signed_in") {
-                AccountInlineNote(text = stringResource(R.string.account_sync_restart_note))
+                AccountInlineNote(text = stringResource(R.string.account_what_syncs))
+            }
+            item(key = "account_manage") {
+                AccountInlineNote(text = stringResource(R.string.account_manage_on_phone, plainAddress(viewModel.signInPageAddress)))
             }
 
             val overview = uiState.syncOverview
@@ -185,8 +181,8 @@ private fun SignedInAccountSettingsContent(
 
     if (showSignOutConfirmation) {
         AccountSignOutConfirmationDialog(
-            onConfirm = {
-                viewModel.signOut()
+            onConfirm = { clearTv ->
+                viewModel.signOut(clearTv)
                 showSignOutConfirmation = false
             },
             onDismiss = { showSignOutConfirmation = false }
@@ -234,8 +230,6 @@ private fun SyncOverviewCard(overview: SyncOverview) {
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    ProfileStatValue(overview.totalAddons, stringResource(R.string.account_stat_addons))
-                    ProfileStatValue(overview.totalPlugins, stringResource(R.string.account_stat_plugins))
                     ProfileStatValue(overview.totalLibrary, stringResource(R.string.account_stat_library))
                     ProfileStatValue(overview.totalWatchProgress, stringResource(R.string.account_stat_progress))
                     ProfileStatValue(overview.totalWatchedItems, stringResource(R.string.account_stat_watched))
@@ -331,8 +325,6 @@ private fun ProfileSyncRow(profile: ProfileSyncStats) {
             modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            ProfileStatValue(profile.addons, stringResource(R.string.account_stat_addons), nameColor, faintColor)
-            ProfileStatValue(profile.plugins, stringResource(R.string.account_stat_plugins), nameColor, faintColor)
             ProfileStatValue(profile.library, stringResource(R.string.account_stat_library), nameColor, faintColor)
             ProfileStatValue(profile.watchProgress, stringResource(R.string.account_stat_progress), nameColor, faintColor)
             ProfileStatValue(profile.watchedItems, stringResource(R.string.account_stat_watched), nameColor, faintColor)

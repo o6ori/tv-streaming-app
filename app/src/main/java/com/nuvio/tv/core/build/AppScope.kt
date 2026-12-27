@@ -17,8 +17,17 @@ object AppScope {
     /** Downloaded code that finds streams. */
     const val PLUGINS = false
 
-    /** An online account and its sync. Everything is kept on the TV. */
-    const val CLOUD_ACCOUNT = false
+    /** Curtain's account: everyone signs in, and profiles, history, My List and settings follow to their other TVs. */
+    const val CLOUD_ACCOUNT = true
+
+    /** Service keys, source links and tracker sign-ins in the account. They stay on each TV. */
+    const val ACCOUNT_KEYS = false
+
+    /** Profile PINs kept by the account. They stay on each TV. */
+    const val ACCOUNT_PINS = false
+
+    /** What the base's own service offered beyond syncing: memberships, picture catalogs, sync codes, linked devices. */
+    const val ACCOUNT_EXTRAS = false
 
     /** Watching together: this app's own parties, encrypted, over public relays. */
     const val WATCH_PARTY = true

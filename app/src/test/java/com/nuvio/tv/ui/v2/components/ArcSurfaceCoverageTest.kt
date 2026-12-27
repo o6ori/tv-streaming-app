@@ -48,7 +48,7 @@ class ArcSurfaceCoverageTest {
         "main/com/nuvio/tv/ui/v2/profile/V2ProfileLanding.kt",
         "main/com/nuvio/tv/ui/v2/profile/ProfilePosterWall.kt",
         "main/com/nuvio/tv/ui/v2/components/NuvioAvatar.kt",
-        "main/com/nuvio/tv/ui/screens/account/AuthQrSignInScreen.kt",
+        "main/com/nuvio/tv/ui/screens/account/SignInScreen.kt",
         "main/com/nuvio/tv/ui/screens/settings/TrackingProviderDialogs.kt"
     )
 

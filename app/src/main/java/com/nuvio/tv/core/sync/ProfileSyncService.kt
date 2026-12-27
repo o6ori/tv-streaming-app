@@ -2,6 +2,9 @@ package com.nuvio.tv.core.sync
 
 import android.os.SystemClock
 import android.util.Log
+import com.nuvio.tv.core.account.isLink
+import com.nuvio.tv.core.account.joinProfiles
+import com.nuvio.tv.core.account.keepOwnSourceChoices
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.logging.forLog
 import com.nuvio.tv.core.profile.ProfileManager
@@ -57,7 +60,9 @@ class ProfileSyncService @Inject constructor(
     private val profileManager: ProfileManager,
     private val syncClientIdentity: SyncClientIdentity,
     private val offlinePinStore: com.nuvio.tv.core.profile.OfflinePinStore,
-    private val localPins: com.nuvio.tv.core.profile.LocalProfilePins
+    private val localPins: com.nuvio.tv.core.profile.LocalProfilePins,
+    private val pendingChanges: AccountPendingChanges,
+    private val safetyCopy: dagger.Lazy<com.nuvio.tv.core.auth.SignOutSafetyCopy>
 ) {
     private val pullMutex = Mutex()
     private var pullFreshness = ProfilePullFreshness()
@@ -72,10 +77,16 @@ class ProfileSyncService @Inject constructor(
         }
     }
 
+    /** Sends this TV's profiles. A change that cannot be sent now is remembered and goes out before the next pull. */
     suspend fun pushToRemote(): Result<Unit> = withContext(Dispatchers.IO) {
-        try {
-            val profiles = profileManager.profiles.value
+        pendingChanges.mark(AccountSurface.PROFILES, null, pendingChanges.ownerFor(authManager.authState.value))
+        if (authManager.authState.value !is AuthState.FullAccount) return@withContext Result.success(Unit)
+        pushProfiles(profileManager.profiles.value)
+    }
 
+    private suspend fun pushProfiles(profiles: List<UserProfile>): Result<Unit> {
+        val sequence = pendingChanges.sequence(AccountSurface.PROFILES)
+        return try {
             val params = buildJsonObject {
                 put("p_client_max_profiles", ProfileManager.MAX_PROFILES)
                 put("p_profiles", buildJsonArray {
@@ -87,9 +98,9 @@ class ProfileSyncService @Inject constructor(
                             put("uses_primary_addons", profile.usesPrimaryAddons)
                             put("uses_primary_plugins", profile.usesPrimaryPlugins)
                             put("avatar_id", if (profile.avatarUrl.isNullOrBlank()) profile.avatarId else null)
-                            put("avatar_url", profile.avatarUrl?.takeIf { it.isNotBlank() })
+                            put("avatar_url", profile.avatarUrl?.takeIf { it.isNotBlank() && !isLink(it) })
                             put("profile_background_id", profile.profileBackgroundId)
-                            put("profile_background_url", profile.profileBackgroundUrl?.takeIf { it.isNotBlank() })
+                            put("profile_background_url", profile.profileBackgroundUrl?.takeIf { it.isNotBlank() && !isLink(it) })
                         }
                     }
                 })
@@ -99,6 +110,7 @@ class ProfileSyncService @Inject constructor(
                 postgrest.rpc("sync_push_profiles", params)
             }
 
+            pendingChanges.clear(AccountSurface.PROFILES, null, sequence)
             Log.d(TAG, "Pushed ${profiles.size} profiles to remote")
             Result.success(Unit)
         } catch (e: Exception) {
@@ -121,6 +133,7 @@ class ProfileSyncService @Inject constructor(
                 else Result.failure(ProfilePullOwnerRetiredException())
             }
             try {
+                sendWhatIsWaiting(userId)
                 val response = withJwtRefreshRetry {
                     if (!isCurrentOwner()) throw ProfilePullOwnerRetiredException()
                     postgrest.rpc("sync_pull_profiles")
@@ -130,7 +143,7 @@ class ProfileSyncService @Inject constructor(
 
                 Log.d(TAG, "pullFromRemote: fetched ${remote.size} profiles from Supabase")
 
-                val profiles = remote.map { entry ->
+                val fromAccount = remote.map { entry ->
                     UserProfile(
                         id = entry.profileIndex,
                         name = entry.name,
@@ -144,6 +157,17 @@ class ProfileSyncService @Inject constructor(
                     )
                 }
 
+                val local = profileManager.profiles.value
+                val joining = pendingChanges.joinedAccount != userId
+                val profiles = if (joining) {
+                    val joined = joinProfiles(local, fromAccount)
+                    if (joined.replaced.isNotEmpty()) safetyCopy.get().save()
+                    if (joined.addsToAccount) pushProfiles(joined.profiles).getOrThrow()
+                    joined.profiles
+                } else {
+                    keepOwnSourceChoices(fromAccount, local)
+                }
+
                 if (profiles.isNotEmpty()) {
                     // Recheck inside the actual queued DataStore edit, rather
                     // than only before its asynchronous mutation admission.
@@ -153,6 +177,7 @@ class ProfileSyncService @Inject constructor(
                     if (!published) return@withLock Result.failure(ProfilePullOwnerRetiredException())
                     Log.d(TAG, "Merged ${profiles.size} remote profiles into local store")
                 }
+                if (joining && isCurrentOwner()) pendingChanges.joinedAccount = userId
 
                 if (!isCurrentOwner()) return@withLock Result.failure(ProfilePullOwnerRetiredException())
                 val currentUserId = (authManager.authState.value as? AuthState.FullAccount)?.userId
@@ -172,11 +197,29 @@ class ProfileSyncService @Inject constructor(
         }
     }
 
+    /** Changes made while the server was out of reach, before the account's list replaces this TV's. */
+    private suspend fun sendWhatIsWaiting(userId: String) {
+        if (pendingChanges.joinedAccount != userId) return
+        (2..ProfileManager.MAX_PROFILES).forEach { id ->
+            val removed = pendingChanges.pending(AccountSurface.PROFILE_REMOVED, id)
+            if (pushLocalInsteadOfRemote(removed, userId)) removeFromAccount(id).getOrThrow()
+        }
+        if (pushLocalInsteadOfRemote(pendingChanges.pending(AccountSurface.PROFILES), userId)) {
+            pushProfiles(profileManager.profiles.value).getOrThrow()
+        }
+    }
+
     suspend fun deleteProfileData(profileId: Int): Result<Unit> = withContext(Dispatchers.IO) {
         // The next new profile takes this one's place and must not find its PIN.
         offlinePinStore.forget(profileId)
-        if (!AppScope.CLOUD_ACCOUNT) return@withContext Result.success(Unit)
-        try {
+        pendingChanges.mark(AccountSurface.PROFILE_REMOVED, profileId, pendingChanges.ownerFor(authManager.authState.value), writeNow = true)
+        if (authManager.authState.value !is AuthState.FullAccount) return@withContext Result.success(Unit)
+        removeFromAccount(profileId)
+    }
+
+    private suspend fun removeFromAccount(profileId: Int): Result<Unit> {
+        val sequence = pendingChanges.sequence(AccountSurface.PROFILE_REMOVED, profileId)
+        return try {
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
                 putSyncOriginClientId(syncClientIdentity)
@@ -185,6 +228,7 @@ class ProfileSyncService @Inject constructor(
                 postgrest.rpc("sync_delete_profile_data", params)
             }
 
+            pendingChanges.clear(AccountSurface.PROFILE_REMOVED, profileId, sequence)
             Log.d(TAG, "Deleted remote data for profile $profileId")
             Result.success(Unit)
         } catch (e: Exception) {
@@ -194,7 +238,7 @@ class ProfileSyncService @Inject constructor(
     }
 
     suspend fun pullProfileLockStates(): Result<Map<Int, Boolean>> = withContext(Dispatchers.IO) {
-        if (!AppScope.CLOUD_ACCOUNT) {
+        if (!AppScope.ACCOUNT_PINS) {
             return@withContext Result.success((1..ProfileManager.MAX_PROFILES).associateWith(localPins::isSet))
         }
         try {
@@ -211,7 +255,7 @@ class ProfileSyncService @Inject constructor(
     }
 
     suspend fun setProfilePin(profileId: Int, pin: String, currentPin: String? = null): SetProfilePinResult = withContext(Dispatchers.IO) {
-        if (!AppScope.CLOUD_ACCOUNT) return@withContext localPins.set(profileId, pin, currentPin)
+        if (!AppScope.ACCOUNT_PINS) return@withContext localPins.set(profileId, pin, currentPin)
         try {
             val params = buildJsonObject {
                 put("p_profile_id", profileId)
@@ -239,7 +283,7 @@ class ProfileSyncService @Inject constructor(
         e.message?.contains("Current PIN is required", ignoreCase = true) == true
 
     suspend fun clearProfilePin(profileId: Int, currentPin: String? = null): Result<Unit> = withContext(Dispatchers.IO) {
-        if (!AppScope.CLOUD_ACCOUNT) {
+        if (!AppScope.ACCOUNT_PINS) {
             return@withContext if (localPins.clear(profileId, currentPin)) Result.success(Unit)
             else Result.failure(IllegalArgumentException("Wrong PIN"))
         }
@@ -262,7 +306,7 @@ class ProfileSyncService @Inject constructor(
     }
 
     suspend fun verifyProfilePin(profileId: Int, pin: String): Result<SupabaseProfilePinVerifyResult> = withContext(Dispatchers.IO) {
-        if (!AppScope.CLOUD_ACCOUNT) return@withContext Result.success(localPins.verify(profileId, pin))
+        if (!AppScope.ACCOUNT_PINS) return@withContext Result.success(localPins.verify(profileId, pin))
         if (authManager.authState.value !is AuthState.FullAccount) {
             return@withContext offlinePinAnswer(profileId, pin, IllegalStateException("Not signed in"))
         }

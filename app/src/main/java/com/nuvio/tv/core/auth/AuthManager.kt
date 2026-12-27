@@ -13,7 +13,6 @@ import com.nuvio.tv.core.logging.rawForLog
 import com.nuvio.tv.core.logging.urlForLog
 import com.nuvio.tv.core.util.findCause
 import com.nuvio.tv.data.local.AuthSessionNoticeDataStore
-import com.nuvio.tv.data.remote.supabase.DeviceLoginStartResult
 import com.nuvio.tv.data.remote.supabase.TvLoginExchangeResult
 import com.nuvio.tv.data.remote.supabase.TvLoginPollResult
 import com.nuvio.tv.data.remote.supabase.TvLoginStartResult
@@ -29,6 +28,7 @@ import io.ktor.client.plugins.ServerResponseException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -43,6 +43,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -62,11 +63,9 @@ private const val TAG = "AuthManager"
 private const val AUTH_ENDPOINT_SIGNUP = "/auth/v1/signup"
 private const val AUTH_ENDPOINT_PASSWORD = "/auth/v1/token?grant_type=password"
 private const val AUTH_ENDPOINT_REFRESH = "/auth/v1/token?grant_type=refresh_token"
-private const val AUTH_ENDPOINT_SETTINGS = "/auth/v1/settings"
-private const val SERVER_STATUS_TIMEOUT_SECONDS = 6L
-private const val AUTH_ENDPOINT_START_DEVICE_LOGIN ="/rest/v1/rpc/start_device_login_session"
 private const val AUTH_ENDPOINT_START_TV_LOGIN = "/rest/v1/rpc/start_tv_login_session"
 private const val AUTH_ENDPOINT_POLL_TV_LOGIN = "/rest/v1/rpc/poll_tv_login_session"
+private const val ACCOUNT_AFTER_FIRST_SCREEN_MS = 5_000L
 private const val AUTH_ENDPOINT_EXCHANGE_TV_LOGIN = "/functions/v1/tv-logins-exchange"
 private val tvLoginRequestCounter = AtomicLong(0L)
 private val authJsonMediaType = "application/json".toMediaType()
@@ -125,15 +124,36 @@ class AuthManager @Inject constructor(
             _authState.collect { state ->
                 when (state) {
                     is AuthState.FullAccount -> pendingChanges.lastAccount = state.userId
-                    AuthState.SignedOut -> pendingChanges.lastAccount = null
+                    AuthState.SignedOut -> {
+                        pendingChanges.lastAccount = null
+                        // Changes from now on belong to no account; the next sign-in adds them instead of dropping them.
+                        pendingChanges.joinedAccount = null
+                    }
                     AuthState.Loading -> Unit
                 }
             }
         }
     }
 
+    /**
+     * Reading the stored sign-in builds the account client, which takes processor time from the first screen on a
+     * Fire TV Stick. A TV that was signed in opens with what it has, so its account waits until the screen stands.
+     * Box testing only: `adb shell setprop debug.arc.account.early 1` reads it at once, to compare the two.
+     */
+    private suspend fun waitForTheFirstScreen() {
+        if (pendingChanges.lastAccount.isNullOrEmpty() || asksForItsAccountEarly()) return
+        com.nuvio.tv.core.util.AppUiStarted.started.first { it }
+        delay(ACCOUNT_AFTER_FIRST_SCREEN_MS)
+    }
+
+    private fun asksForItsAccountEarly(): Boolean = runCatching {
+        Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+            .invoke(null, "debug.arc.account.early") as? String
+    }.getOrNull() == "1"
+
     private fun observeSessionStatus() {
         scope.launch {
+            waitForTheFirstScreen()
             auth.sessionStatus.collect { status ->
                 when (status) {
                     is SessionStatus.Authenticated -> {
@@ -168,8 +188,12 @@ class AuthManager @Inject constructor(
                                     return@collect
                                 }
                                 if (authSessionNoticeDataStore.keptDataBelongsToAnotherAccount(user.id)) {
+                                    // Somebody else's history must not end up in this account, but it is not thrown away unseen.
+                                    runCatching { signOutSafetyCopy.get().save() }
+                                        .onFailure { Log.w(TAG, "Could not save a copy of the last account's data", it.forLog()) }
                                     accountLocalDataResetService.clearAfterSignOut()
                                 }
+                                _signedOutByPerson.value = false
                                 _authState.value = AuthState.FullAccount(userId = user.id, email = user.email!!)
                                 authSessionNoticeDataStore.markNuvioAuthenticated(user.id)
                                 finishStartupAuthDiagnostics("success", "authenticated_session_validated")
@@ -427,10 +451,18 @@ class AuthManager @Inject constructor(
         }
     }
 
-    suspend fun signOut(explicit: Boolean = true) {
+    private val _signedOutByPerson = MutableStateFlow(false)
+
+    /** Set when somebody chose to sign out on this TV, until the next sign-in. */
+    val signedOutByPerson: StateFlow<Boolean> = _signedOutByPerson.asStateFlow()
+
+    /** What is on the TV stays, for the same account to go on with; [clearTv] is the separate choice to empty it. */
+    suspend fun signOut(explicit: Boolean = true, clearTv: Boolean = false) {
         sessionValidator.reset()
+        if (!clearTv) authSessionNoticeDataStore.markDataKeptForLastAccount()
         if (explicit) {
-            authSessionNoticeDataStore.markNuvioExplicitLogout()
+            authSessionNoticeDataStore.markNuvioExplicitLogout(keepDataOwner = !clearTv)
+            _signedOutByPerson.value = true
         } else {
             authSessionNoticeDataStore.markUnexpectedNuvioLogoutIfNeeded()
         }
@@ -442,18 +474,7 @@ class AuthManager @Inject constructor(
         cachedEffectiveUserId = null
         cachedEffectiveUserSourceUserId = null
         _authState.value = AuthState.SignedOut
-        accountLocalDataResetService.clearAfterSignOut()
-    }
-
-    suspend fun continueWithoutAccount() {
-        val hadSession = auth.currentSessionOrNull() != null || _authState.value is AuthState.FullAccount
-        if (hadSession) {
-            signOut()
-            return
-        }
-        sessionValidator.reset()
-        authSessionNoticeDataStore.markNuvioExplicitLogout(keepDataOwner = true)
-        _authState.value = AuthState.SignedOut
+        if (clearTv) accountLocalDataResetService.clearAfterSignOut()
     }
 
     suspend fun prepareForServerSwitch(): Result<Unit> {
@@ -479,40 +500,10 @@ class AuthManager @Inject constructor(
         cachedEffectiveUserId = null
         cachedEffectiveUserSourceUserId = null
         val hadAccount = authSessionNoticeDataStore.markUnexpectedNuvioLogoutIfNeeded()
-        var clearBox = hadAccount && shouldClearBoxAfterUnexpectedSignOut(serverStatusForApp())
-        if (clearBox) {
-            try {
-                signOutSafetyCopy.get().save()
-            } catch (cancellation: CancellationException) {
-                throw cancellation
-            } catch (error: Throwable) {
-                Log.w(TAG, "Could not save a copy before clearing the box; keeping what is on it", error.forLog())
-                clearBox = false
-            }
-        }
         _authState.value = AuthState.SignedOut
-        if (clearBox) {
-            accountLocalDataResetService.clearAfterSignOut()
-        } else if (hadAccount) {
+        if (hadAccount) {
             Log.w(TAG, "Signed out; keeping what is on the box")
             authSessionNoticeDataStore.markDataKeptForLastAccount()
-        }
-    }
-
-    /** The status the server gives the app itself, with no account involved. Null when it cannot be reached. */
-    private suspend fun serverStatusForApp(): Int? = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(supabaseUrl(AUTH_ENDPOINT_SETTINGS))
-            .headers(Headers.Builder().apply { supabaseHeaders().forEach { (name, value) -> add(name, value) } }.build())
-            .get()
-            .build()
-        val client = authHttpClient.newBuilder()
-            .callTimeout(SERVER_STATUS_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
-            .build()
-        try {
-            client.newCall(request).execute().use { it.code }
-        } catch (error: IOException) {
-            null
         }
     }
 
@@ -640,67 +631,6 @@ class AuthManager @Inject constructor(
                 Log.w(TAG, "Supabase session refresh failed transiently", refreshError.forLog())
             }
             SessionRefreshOutcome(result, refreshError)
-        }
-    }
-
-    suspend fun startDeviceLoginSession(
-        deviceNonce: String,
-        deviceName: String?,
-        deviceType: String,
-        redirectBaseUrl: String,
-        legacyRedirectBaseUrl: String,
-        traceId: Long? = null,
-        diagnostics: AuthDiagnosticsSession? = null
-    ): Result<DeviceLoginStartResult> {
-        val startedAtMs = SystemClock.elapsedRealtime()
-        val trace = qrTrace(traceId)
-        return try {
-            val params = buildJsonObject {
-                put("p_device_nonce", deviceNonce)
-                put("p_redirect_base_url", redirectBaseUrl)
-                put("p_device_type", deviceType)
-                if (!deviceName.isNullOrBlank()) put("p_device_name", deviceName)
-            }
-            Log.d(TAG, "$trace startDeviceLoginSession begin nonce=${deviceNonce.rawForLog()} deviceType=$deviceType redirect=${redirectBaseUrl.urlForLog()}")
-            val body = executeSupabaseJsonRequest(
-                diagnostics = diagnostics,
-                endpoint = AUTH_ENDPOINT_START_DEVICE_LOGIN,
-                url = supabaseUrl(AUTH_ENDPOINT_START_DEVICE_LOGIN),
-                headers = supabaseHeaders(),
-                body = params.toString()
-            ).body
-            val results = json.decodeFromString<List<DeviceLoginStartResult>>(body)
-            val result = results.firstOrNull()
-                ?: throw Exception("Empty response from start_device_login_session")
-            Log.d(TAG, "$trace startDeviceLoginSession ok elapsedMs=${SystemClock.elapsedRealtime() - startedAtMs} deviceCode=${result.deviceCode.rawForLog()} userCode=${result.userCode.rawForLog()} url=${result.verificationUriComplete.urlForLog()}")
-            Result.success(result)
-        } catch (error: Exception) {
-            val message = error.message.orEmpty().lowercase()
-            val missingV2 = message.contains("could not find the function") &&
-                message.contains("start_device_login_session")
-            if (!missingV2) {
-                Log.e(TAG, "$trace startDeviceLoginSession failed elapsedMs=${SystemClock.elapsedRealtime() - startedAtMs} error=${error.diagnosticSummary()}", error.forLog())
-                return Result.failure(error)
-            }
-
-            Log.w(TAG, "$trace startDeviceLoginSession unavailable; falling back to legacy TV login")
-            startTvLoginSession(
-                deviceNonce = deviceNonce,
-                deviceName = deviceName,
-                redirectBaseUrl = legacyRedirectBaseUrl,
-                traceId = traceId,
-                diagnostics = diagnostics
-            ).map { legacy ->
-                DeviceLoginStartResult(
-                    deviceCode = legacy.code,
-                    userCode = legacy.code,
-                    verificationUri = legacyRedirectBaseUrl,
-                    verificationUriComplete = legacy.webUrl,
-                    expiresAt = legacy.expiresAt,
-                    pollIntervalSeconds = legacy.pollIntervalSeconds,
-                    legacy = true
-                )
-            }
         }
     }
 
@@ -1065,6 +995,12 @@ private fun Throwable.toSessionRefreshResult(): SessionRefreshResult {
     }
 
     return SessionRefreshResult.TRANSIENT_FAILURE
+}
+
+/** No connection, or a server that is down or paused: trying again with another code or account would not help. */
+internal fun isServerOutOfReach(error: Throwable): Boolean {
+    val status = error.authHttpStatus() ?: return error.findCause<IOException>() != null
+    return status >= 500 || status == 408
 }
 
 private fun Throwable.authHttpStatus(): Int? =

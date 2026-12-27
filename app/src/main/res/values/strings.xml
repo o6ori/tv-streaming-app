@@ -4949,4 +4949,22 @@
     <string name="player_error_card_proxy_rejected">Your proxy (%1$s) turned down the username or password. Check them in Settings, Advanced, Stream proxy.</string>
     <string name="player_error_card_proxy_mpv_title">MPV can\'t use a SOCKS5 proxy</string>
     <string name="player_error_card_proxy_mpv">Stream proxy is set to SOCKS5, which the MPV player can\'t use, so this source wasn\'t opened. Play it with ExoPlayer, or use an HTTP proxy.</string>
+    <string name="sign_in_title">Sign in to Curtain</string>
+    <string name="sign_in_body">Your profiles, your list and where you stopped watching follow you to every TV you sign in on. Your keys and links stay on this TV.</string>
+    <string name="sign_in_scan">Scan with your phone\u2019s camera</string>
+    <string name="sign_in_or_type">Or open %1$s and type this code</string>
+    <string name="sign_in_with_phone">Scan a code with your phone</string>
+    <string name="sign_in_preparing">Getting a code\u2026</string>
+    <string name="sign_in_new_code">Get a new code</string>
+    <string name="sign_in_again">Try again</string>
+    <string name="sign_in_out_of_reach">Curtain can\u2019t reach the sign-in. Check this TV\u2019s internet connection.</string>
+    <string name="sign_in_failed">That didn\u2019t work. Try again for a new code.</string>
+    <string name="sign_in_finishing">Signing you in\u2026</string>
+    <string name="sign_in_finishing_body">Getting your profiles. This takes a few seconds.</string>
+    <string name="sign_in_without">Use Curtain without signing in for now</string>
+    <string name="sign_in_without_body">Curtain asks again the next time you open it.</string>
+    <string name="sign_out_body">Everything on this TV stays as it is and stops syncing. If someone else signs in here, this TV starts fresh for them. Clearing the TV also removes your profiles, keys and links from it.</string>
+    <string name="sign_out_and_clear">Sign out and clear this TV</string>
+    <string name="account_what_syncs">Profiles, your list, watch history and settings are the same on all your TVs. Keys, links and profile PINs stay on each TV.</string>
+    <string name="account_manage_on_phone">To disconnect a TV, download your data or delete the account, open %1$s on your phone.</string>
 </resources>

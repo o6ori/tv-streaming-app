@@ -41,6 +41,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MediaServerSyncServiceTest {
+    @get:org.junit.Rule(order = 0)
+    val keysSynced = com.nuvio.tv.core.account.WithKeysSynced()
+
     private var remote: List<SyncedServer>? = null
     private var backend = Backend.KEEPS_NAMES
     private val calls = mutableListOf<String>()

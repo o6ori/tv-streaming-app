@@ -74,7 +74,8 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
 
         private val START_PREFERENCES = listOf(
             "server_configuration", "floppy_auth", "mdblist_auth", "wetrakr_auth", "media_servers",
-            "member_access_snapshot", "member_catalogs", "backup_restore", "app_locale", "image_performance"
+            "member_access_snapshot", "member_catalogs", "backup_restore", "app_locale", "image_performance",
+            "account_pending_changes"
         )
 
         /** Long enough that the walk cannot contend with cold start. */

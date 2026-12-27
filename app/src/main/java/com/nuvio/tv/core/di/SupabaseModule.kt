@@ -59,7 +59,8 @@ object SupabaseModule {
     @Singleton
     @OptIn(SupabaseInternal::class)
     fun provideSupabaseClient(
-        serverConfiguration: ServerConfiguration
+        serverConfiguration: ServerConfiguration,
+        @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context
     ): SupabaseClient = runBlocking(Dispatchers.IO) {
         val userAgent = "Curtain/${BuildConfig.VERSION_NAME.ifBlank { "dev" }}"
         val rateLimitCoordinator = BackendRateLimitCoordinator()
@@ -71,9 +72,13 @@ object SupabaseModule {
             httpEngine = OkHttp.create {
                 config {
                     dns(IPv4FirstDns())
-                    // Without an account service nothing here may leave the TV, whatever still asks.
-                    if (!AppScope.CLOUD_ACCOUNT) {
-                        addInterceptor { throw java.io.IOException("No account service in this app") }
+                    // The last word on what leaves the TV, whatever part of the app asks.
+                    addInterceptor { chain ->
+                        val path = chain.request().url.encodedPath
+                        if (!AppScope.CLOUD_ACCOUNT || !com.nuvio.tv.core.account.AccountTraffic.allows(path)) {
+                            throw java.io.IOException("Not something an account carries")
+                        }
+                        chain.proceed(chain.request())
                     }
                 }
             }
@@ -128,7 +133,14 @@ object SupabaseModule {
                 alwaysAutoRefresh = hasAccounts
                 autoLoadFromStorage = hasAccounts
                 autoSaveToStorage = hasAccounts
-                if (!hasAccounts) {
+                if (hasAccounts) {
+                    // A file of its own, which no backup of Curtain's carries to another TV.
+                    val kept = com.russhwolf.settings.SharedPreferencesSettings(
+                        context.getSharedPreferences("account_session", android.content.Context.MODE_PRIVATE)
+                    )
+                    sessionManager = io.github.jan.supabase.auth.SettingsSessionManager(kept)
+                    codeVerifierCache = io.github.jan.supabase.auth.SettingsCodeVerifierCache(kept)
+                } else {
                     sessionManager = io.github.jan.supabase.auth.MemorySessionManager()
                     codeVerifierCache = io.github.jan.supabase.auth.MemoryCodeVerifierCache()
                 }
@@ -150,7 +162,8 @@ object SupabaseModule {
     @Provides
     @Singleton
     fun provideSupabaseAuth(client: Lazy<SupabaseClient>): Auth =
-        if (AppScope.CLOUD_ACCOUNT) client.get().auth else UnusedAccountService.signedOutAuth { client.get().auth }
+        if (AppScope.CLOUD_ACCOUNT) UnusedAccountService.onFirstUse { client.get().auth }
+        else UnusedAccountService.signedOutAuth { client.get().auth }
 
     @Provides
     @Singleton
@@ -165,5 +178,5 @@ object SupabaseModule {
     fun provideSupabaseRealtime(client: Lazy<SupabaseClient>): Realtime = whenUsed(client) { it.realtime }
 
     private inline fun <reified T : Any> whenUsed(client: Lazy<SupabaseClient>, crossinline part: (SupabaseClient) -> T): T =
-        if (AppScope.CLOUD_ACCOUNT) part(client.get()) else UnusedAccountService.onFirstUse { part(client.get()) }
+        UnusedAccountService.onFirstUse { part(client.get()) }
 }

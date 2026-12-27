@@ -15,8 +15,8 @@ class ProfileSettingsCredentialPolicyTest {
     }
 
     @Test
-    fun `tracker and non credential settings remain in their existing sync surfaces`() {
-        assertFalse(shouldExcludePreferenceFromProfileSettingsSync("trakt_settings", "trakt_access_token"))
+    fun `a tracker's sign-in stays on the TV and its plain settings travel`() {
+        assertTrue(shouldExcludePreferenceFromProfileSettingsSync("trakt_settings", "trakt_access_token"))
         assertFalse(shouldExcludePreferenceFromProfileSettingsSync("debrid_settings", "debrid_enabled"))
         assertFalse(shouldExcludePreferenceFromProfileSettingsSync("mdblist_settings", "mdblist_enabled"))
         assertFalse(shouldExcludePreferenceFromProfileSettingsSync("animeskip_settings", "animeskip_enabled"))

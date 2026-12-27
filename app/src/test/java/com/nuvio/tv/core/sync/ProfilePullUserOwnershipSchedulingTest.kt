@@ -78,8 +78,9 @@ class ProfilePullUserOwnershipSchedulingTest {
                 }
                 PostgrestResult(json,Headers.Empty,rpc)
             }
-            val profiles=mockk<ProfileManager>(relaxed=true) { coEvery { publishRemoteProfiles(any(),any()) } coAnswers { secondArg<suspend ()->Boolean>().invoke() } }
-            service=ProfileSyncService(auth,rpc,store,profiles,mockk<SyncClientIdentity>(relaxed=true),mockk(relaxed=true),mockk(relaxed=true))
+            val changes=mockk<AccountPendingChanges>(relaxed=true) { every { joinedAccount } returns "old-account";every { pending(any(),any()) } returns null }
+            val profiles=mockk<ProfileManager>(relaxed=true) { every { profiles } returns MutableStateFlow(emptyList());coEvery { publishRemoteProfiles(any(),any()) } coAnswers { secondArg<suspend ()->Boolean>().invoke() } }
+            service=ProfileSyncService(auth,rpc,store,profiles,mockk<SyncClientIdentity>(relaxed=true),mockk(relaxed=true),mockk(relaxed=true),changes,dagger.Lazy { com.nuvio.tv.core.auth.SignOutSafetyCopy {} })
         }
         suspend fun seed() { store.replaceAllProfiles(listOf(UserProfile(id=2,name="Fresh current",avatarColorHex="#1E88E5"))) }
         @Suppress("UNCHECKED_CAST")

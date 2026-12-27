@@ -43,6 +43,7 @@ class AddonSyncService @Inject constructor(
      * Uses a SECURITY DEFINER function to handle RLS for linked devices.
      */
     suspend fun pushToRemote(): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return@withContext Result.success(Unit)
         try {
             val activeProfile = profileManager.activeProfile
             val profileId = profileManager.activeProfileId.value
@@ -103,6 +104,8 @@ class AddonSyncService @Inject constructor(
      * names/enabled states are only applied when the remote list is non-empty, so an emptied remote does not clear them.
      */
     suspend fun fetchAndApplyRemoteAddonUrls(): Result<List<String>> = withContext(Dispatchers.IO) {
+        // Callers make the TV match this list, so without an account's list the answer is what the TV has.
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return@withContext Result.success(addonPreferences.installedAddonUrls.first())
         try {
             val effectiveUserId = authManager.getEffectiveUserId(fallbackToOwnIdOnFailure = false)
                 ?: return@withContext Result.failure(
@@ -156,6 +159,7 @@ class AddonSyncService @Inject constructor(
 
     /** Called for every add-on change made on this box, signed in or not. */
     fun markLocalChange() {
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return
         val activeProfile = profileManager.activeProfile
         if (activeProfile != null && !activeProfile.isPrimary && activeProfile.usesPrimaryAddons) return
         pendingChanges.mark(AccountSurface.ADDONS, profileManager.activeProfileId.value, pendingChanges.ownerFor(authManager.authState.value))

@@ -52,5 +52,9 @@ data class AccountUiState(
     val qrLoginBitmap: Bitmap? = null,
     val qrLoginStatus: String? = null,
     val qrLoginExpiresAtMillis: Long? = null,
-    val qrLoginPollIntervalSeconds: Int = 3
+    val qrLoginPollIntervalSeconds: Int = 3,
+    /** The phone said yes; the TV is fetching its sign-in. */
+    val qrLoginApproved: Boolean = false,
+    /** The last try did not reach a working server, so nobody could sign in right now. */
+    val serverOutOfReach: Boolean = false
 )

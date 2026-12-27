@@ -63,11 +63,13 @@ class PluginSyncService @Inject constructor(
 
     /** Called for every plugin repository change made on this box, signed in or not. */
     fun markLocalChange() {
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return
         if (pushSkipped()) return
         pendingChanges.mark(AccountSurface.PLUGINS, pluginProfileId(), pendingChanges.ownerFor(authManager.authState.value))
     }
 
     suspend fun pushToRemote(): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return@withContext Result.success(Unit)
         try {
             val activeProfile = profileManager.activeProfile
             val profileId = pluginProfileId()
@@ -112,6 +114,9 @@ class PluginSyncService @Inject constructor(
     }
 
     suspend fun getRemoteRepoUrls(): Result<List<RemotePluginInfo>> = withContext(Dispatchers.IO) {
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return@withContext Result.success(
+            pluginDataStore.repositories.first().map { RemotePluginInfo(url = it.url, repoType = it.type.name) }
+        )
         try {
             val effectiveUserId = authManager.getEffectiveUserId(fallbackToOwnIdOnFailure = false)
                 ?: return@withContext Result.failure(

@@ -15,7 +15,9 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.nuvio.tv.core.account.staysOnTv
 import com.nuvio.tv.core.auth.AuthManager
+import com.nuvio.tv.core.build.AppScope
 import com.nuvio.tv.core.calendar.CalendarSettingsDataStore
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.data.local.AmbientModeDataStore
@@ -212,6 +214,7 @@ internal fun shouldExcludePreferenceFromProfileSettingsSync(feature: String, key
         feature == "trailer_settings" && keyName in localOnlyTrailerProfileSettingsKeys -> true
         feature == PluginDataStore.FEATURE && keyName != PluginDataStore.GROUP_STREAMS_BY_REPOSITORY -> true
         keyName in credentialProfileSettingsKeys[feature].orEmpty() -> true
+        com.nuvio.tv.core.account.staysOnTvByName(keyName) -> true
         else -> false
     }
 }
@@ -330,7 +333,8 @@ class ProfileSettingsSyncService @Inject constructor(
                 lastForegroundPullAtMs = SystemClock.elapsedRealtime()
                 StartupLatencyTrace.mark("settings_pull_response")
                 if (blob == null) {
-                    Log.d(TAG, "No remote profile settings blob for profile $profileId; keeping local settings")
+                    Log.d(TAG, "The account has no settings for profile $profileId yet; sending this TV's")
+                    pushProfileToRemote(profileId)
                     return@withLock Result.success(inheritedPluginSettingsApplied)
                 }
 
@@ -390,7 +394,7 @@ class ProfileSettingsSyncService @Inject constructor(
                             put("p_copy_tv", true)
                             put("p_copy_mobile", false)
                             put("p_copy_desktop", false)
-                            put("p_copy_provider_credentials", copyProviderCredentials)
+                            put("p_copy_provider_credentials", copyProviderCredentials && AppScope.ACCOUNT_KEYS)
                             put("p_replace_provider_credentials", false)
                             putSyncOriginClientId(syncClientIdentity)
                         }
@@ -402,7 +406,7 @@ class ProfileSettingsSyncService @Inject constructor(
                         check(copyResult.sourceProfileId == sourceProfileId)
                         check(copyResult.targetProfileId == targetProfileId)
                         check(copyResult.tvStatus == "copied" || copyResult.tvStatus == "unchanged")
-                        if (copyProviderCredentials) {
+                        if (copyProviderCredentials && AppScope.ACCOUNT_KEYS) {
                             check(
                                 copyResult.providerCredentialsStatus in setOf(
                                     "copied",
@@ -431,7 +435,7 @@ class ProfileSettingsSyncService @Inject constructor(
                         syncStateStore.clearPending(targetProfileId)
                     }
                     if (copyProviderCredentials) {
-                        if (authManager.isAuthenticated) {
+                        if (authManager.isAuthenticated && AppScope.ACCOUNT_KEYS) {
                             if (profileManager.activeProfileId.value == targetProfileId) {
                                 providerCredentialSyncService.syncFromRemote(targetProfileId).getOrThrow()
                             }
@@ -605,6 +609,7 @@ class ProfileSettingsSyncService @Inject constructor(
                 val serialized = buildJsonObject {
                     prefs.asMap().forEach { (key, rawValue) ->
                         if (shouldExcludePreferenceFromProfileSettingsSync(feature, key.name)) return@forEach
+                        if (staysOnTv(key.name, rawValue)) return@forEach
                         val encoded = encodePreferenceValue(rawValue) ?: return@forEach
                         put(key.name, encoded)
                     }
@@ -817,6 +822,7 @@ class ProfileSettingsSyncService @Inject constructor(
             .entries
             .mapNotNull { (key, rawValue) ->
                 if (shouldExcludePreferenceFromProfileSettingsSync(feature, key.name)) return@mapNotNull null
+                if (staysOnTv(key.name, rawValue)) return@mapNotNull null
                 encodePreferenceValue(rawValue)?.let { encoded ->
                     key.name to encoded.toString()
                 }
@@ -842,8 +848,8 @@ class ProfileSettingsSyncService @Inject constructor(
             "trailer_settings" -> localOnlyTrailerProfileSettingsKeys
             else -> credentialProfileSettingsKeys[feature].orEmpty()
         }
-        if (keyNames.isEmpty()) return emptyMap()
         val entries = mutableMapOf<Preferences.Key<*>, Any>()
+        mutablePrefs.asMap().forEach { (key, value) -> if (staysOnTv(key.name, value)) entries[key] = value }
         keyNames.forEach { keyName ->
             val stringKey = stringPreferencesKey(keyName)
             runCatching { mutablePrefs[stringKey] }.getOrNull()?.let { entries[stringKey] = it }

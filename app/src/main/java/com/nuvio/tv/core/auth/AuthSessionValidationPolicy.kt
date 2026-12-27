@@ -16,13 +16,6 @@ private val APP_KEY_REFUSED_MARKERS = listOf(
     "no api key found"
 )
 
-/**
- * After a sign-out nobody asked for, the box is only emptied when the server still answers the app normally.
- * A server that is gone, or that refuses the app itself, leaves everything on the box.
- */
-internal fun shouldClearBoxAfterUnexpectedSignOut(serverStatusCode: Int?): Boolean =
-    serverStatusCode != null && serverStatusCode in 200..299
-
 private val INVALID_REMOTE_SESSION_MARKERS = listOf(
     "session not found",
     "session_not_found",

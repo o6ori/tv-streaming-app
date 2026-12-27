@@ -88,6 +88,7 @@ class MediaServerSyncService @Inject constructor(
     }
 
     fun requestForegroundPull(force: Boolean = false) {
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return
         if (!authManager.isAuthenticated) return
         val now = SystemClock.elapsedRealtime()
         if (!force && foregroundPullJob?.isActive == true) return
@@ -100,6 +101,7 @@ class MediaServerSyncService @Inject constructor(
 
     @OptIn(FlowPreview::class)
     private fun observeAccountAndProfile() {
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return
         scope.launch {
             combine(authManager.authState, profileManager.activeProfileId) { state, profileId ->
                 (state as? AuthState.FullAccount)?.let { it.userId to profileId }
@@ -113,6 +115,7 @@ class MediaServerSyncService @Inject constructor(
 
     @OptIn(FlowPreview::class)
     private fun observeLocalChanges() {
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return
         scope.launch {
             repository.localChanges
                 .debounce(PUSH_DEBOUNCE_MS)
@@ -219,6 +222,7 @@ class MediaServerSyncService @Inject constructor(
     }
 
     private fun canSync(profileId: Int): Boolean =
+        com.nuvio.tv.core.account.AccountKeys.synced &&
         authManager.authState.value is AuthState.FullAccount &&
             profileManager.activeProfileId.value == profileId
 

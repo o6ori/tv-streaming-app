@@ -10,7 +10,6 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -22,7 +21,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Test
 
-class UnexpectedSignOutSafetyCopyTest {
+class UnexpectedSignOutTest {
     private val reset = mockk<AccountLocalDataResetService>(relaxed = true)
     private val notices = mockk<AuthSessionNoticeDataStore>(relaxed = true).also {
         coEvery { it.markUnexpectedNuvioLogoutIfNeeded() } returns true
@@ -65,19 +64,8 @@ class UnexpectedSignOutSafetyCopyTest {
     }
 
     @Test
-    fun `the box is cleared once the copy is saved`() = runBlocking {
+    fun `a sign-in that ends by itself never clears the TV`() = runBlocking {
         val manager = manager(SignOutSafetyCopy {})
-        try {
-            coVerify(timeout = 5000, exactly = 1) { reset.clearAfterSignOut() }
-            coVerify(exactly = 0) { notices.markDataKeptForLastAccount() }
-        } finally {
-            manager.close()
-        }
-    }
-
-    @Test
-    fun `the box keeps its data when the copy cannot be saved`() = runBlocking {
-        val manager = manager(SignOutSafetyCopy { throw IOException("no space") })
         try {
             coVerify(timeout = 5000, exactly = 1) { notices.markDataKeptForLastAccount() }
             coVerify(exactly = 0) { reset.clearAfterSignOut() }

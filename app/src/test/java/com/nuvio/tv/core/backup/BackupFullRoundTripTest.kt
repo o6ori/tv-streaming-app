@@ -47,7 +47,7 @@ class BackupFullRoundTripTest {
         context,
         BackupStores(context, factory, profiles, mockk(relaxed = true) { every { isAuthenticated } returns false },
             mockk(relaxed = true), mockk(relaxed = true), dagger.Lazy { mockk(relaxed = true) }),
-        files, restarter, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), emptySet()
+        files, restarter, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), emptySet()
     )
     private val theme = stringPreferencesKey("poster_label_mode")
     private val service = stringPreferencesKey("all_debrid_api_key")

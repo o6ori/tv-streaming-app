@@ -93,6 +93,7 @@ class ProviderCredentialSyncService @Inject constructor(
     suspend fun syncFromRemote(
         profileId: Int = profileManager.activeProfileId.value
     ): Result<Boolean> = withContext(Dispatchers.IO) {
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return@withContext Result.success(false)
         syncMutex.withLock {
             try {
                 val credentialScope = currentScope(profileId) ?: return@withLock Result.success(false)
@@ -152,6 +153,7 @@ class ProviderCredentialSyncService @Inject constructor(
     }
 
     fun requestForegroundPull(force: Boolean = false) {
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return
         if (!authManager.isAuthenticated) return
         val now = SystemClock.elapsedRealtime()
         if (!force && foregroundPullJob?.isActive == true) return
@@ -248,6 +250,7 @@ class ProviderCredentialSyncService @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
     private fun observeLocalCredentials() {
+        if (!com.nuvio.tv.core.account.AccountKeys.synced) return
         scope.launch {
             profileManager.activeProfileId
                 .flatMapLatest { profileId ->

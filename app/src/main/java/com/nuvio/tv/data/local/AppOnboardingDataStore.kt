@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -31,18 +30,6 @@ class AppOnboardingDataStore @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private val dataStore = context.appOnboardingDataStore
-    private val hasSeenAuthQrOnFirstLaunchKey = booleanPreferencesKey("has_seen_auth_qr_on_first_launch")
-
-    val hasSeenAuthQrOnFirstLaunch: Flow<Boolean> = dataStore.data.map { prefs ->
-        !com.nuvio.tv.core.build.AppScope.CLOUD_ACCOUNT || (prefs[hasSeenAuthQrOnFirstLaunchKey] ?: false)
-    }
-
-    suspend fun setHasSeenAuthQrOnFirstLaunch(value: Boolean) {
-        dataStore.edit { prefs ->
-            prefs[hasSeenAuthQrOnFirstLaunchKey] = value
-        }
-    }
-
     private val firstRunStatusKey = stringPreferencesKey("first_run_status")
     private val firstRunDoneKey = stringSetPreferencesKey("first_run_done")
     private val firstRunSkippedKey = stringSetPreferencesKey("first_run_skipped")

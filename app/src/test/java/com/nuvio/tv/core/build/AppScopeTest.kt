@@ -22,7 +22,6 @@ class AppScopeTest {
     @Test
     fun whatTheAppDoesWithoutHasNoWayIn() {
         assertFalse(BuiltInUsenet.available)
-        assertFalse(SettingsCategory.ACCOUNT in visibleSettingsCategories(true, false, true))
         assertFalse(PlaybackSection.P2P in visiblePlaybackSections(PlayerSettings()))
     }
 
@@ -30,7 +29,15 @@ class AppScopeTest {
     fun watchPartiesAreOfferedAndStayOutOfTheAccountService() {
         assertTrue(PlayerControlAction.WATCH_PARTY in PlayerControlAction.offered())
         assertTrue(SETTINGS_SEARCH_ENTRIES.any { it.title == R.string.party_title && it.inScope() })
-        assertFalse(AppScope.CLOUD_ACCOUNT)
+    }
+
+    @Test
+    fun accountsCarryNeitherKeysNorPins() {
+        assertTrue(AppScope.CLOUD_ACCOUNT)
+        assertTrue(SettingsCategory.ACCOUNT in visibleSettingsCategories(true, false, true))
+        assertFalse(AppScope.ACCOUNT_KEYS)
+        assertFalse(AppScope.ACCOUNT_PINS)
+        assertFalse(AppScope.ACCOUNT_EXTRAS)
     }
 
     @Test

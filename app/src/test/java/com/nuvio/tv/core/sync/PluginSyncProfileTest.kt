@@ -41,6 +41,9 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PluginSyncProfileTest {
+    @get:org.junit.Rule(order = 0)
+    val keysSynced = com.nuvio.tv.core.account.WithKeysSynced()
+
     private val dispatcher = StandardTestDispatcher()
 
     @Before

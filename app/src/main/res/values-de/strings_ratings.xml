@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Bewerten</string>
+    <string name="rating_your_rating">Ihre Bewertung</string>
+    <string name="rating_rate_episode">Folge bewerten</string>
+    <string name="rating_rated">Bewertet mit %1$s/10</string>
+    <string name="rating_value">%1$s von 10</string>
+    <string name="rating_saved">Bewertung gespeichert</string>
+    <string name="rating_removed">Bewertung entfernt</string>
+    <string name="rating_remove">Entfernen</string>
+    <string name="tracking_ratings_title">Bewertungen</string>
+</resources>

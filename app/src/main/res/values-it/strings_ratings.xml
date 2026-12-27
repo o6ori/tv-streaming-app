@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Valuta</string>
+    <string name="rating_your_rating">La tua valutazione</string>
+    <string name="rating_rate_episode">Valuta l\'episodio</string>
+    <string name="rating_rated">Valutato %1$s/10</string>
+    <string name="rating_value">%1$s su 10</string>
+    <string name="rating_saved">Valutazione salvata</string>
+    <string name="rating_removed">Valutazione rimossa</string>
+    <string name="rating_remove">Rimuovi</string>
+    <string name="tracking_ratings_title">Valutazioni</string>
+</resources>

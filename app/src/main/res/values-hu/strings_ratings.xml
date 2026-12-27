@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Értékelés</string>
+    <string name="rating_your_rating">Saját értékelésed</string>
+    <string name="rating_rate_episode">Epizód értékelése</string>
+    <string name="rating_rated">Értékelve: %1$s/10</string>
+    <string name="rating_value">%1$s / 10</string>
+    <string name="rating_saved">Értékelés mentve</string>
+    <string name="rating_removed">Értékelés eltávolítva</string>
+    <string name="rating_remove">Eltávolítás</string>
+    <string name="tracking_ratings_title">Értékelések</string>
+</resources>

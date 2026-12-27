@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Betygsätt</string>
+    <string name="rating_your_rating">Ditt betyg</string>
+    <string name="rating_rate_episode">Betygsätt avsnitt</string>
+    <string name="rating_rated">Betyg %1$s/10</string>
+    <string name="rating_value">%1$s av 10</string>
+    <string name="rating_saved">Betyg sparat</string>
+    <string name="rating_removed">Betyg borttaget</string>
+    <string name="rating_remove">Ta bort</string>
+    <string name="tracking_ratings_title">Betyg</string>
+</resources>

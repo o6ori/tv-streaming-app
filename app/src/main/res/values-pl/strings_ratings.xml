@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Oceń</string>
+    <string name="rating_your_rating">Twoja ocena</string>
+    <string name="rating_rate_episode">Oceń odcinek</string>
+    <string name="rating_rated">Oceniono na %1$s/10</string>
+    <string name="rating_value">%1$s na 10</string>
+    <string name="rating_saved">Ocena zapisana</string>
+    <string name="rating_removed">Ocena usunięta</string>
+    <string name="rating_remove">Usuń</string>
+    <string name="tracking_ratings_title">Oceny</string>
+</resources>

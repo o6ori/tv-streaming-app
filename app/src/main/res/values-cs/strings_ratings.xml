@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Hodnotit</string>
+    <string name="rating_your_rating">Vaše hodnocení</string>
+    <string name="rating_rate_episode">Hodnotit epizodu</string>
+    <string name="rating_rated">Hodnoceno %1$s/10</string>
+    <string name="rating_value">%1$s z 10</string>
+    <string name="rating_saved">Hodnocení uloženo</string>
+    <string name="rating_removed">Hodnocení odebráno</string>
+    <string name="rating_remove">Odebrat</string>
+    <string name="tracking_ratings_title">Hodnocení</string>
+</resources>

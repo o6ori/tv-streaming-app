@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="anilist_name">AniList</string>
+    <string name="anilist_description">Keep your anime list up to date</string>
+    <string name="anilist_connected_as">Signed in as %1$s</string>
+    <string name="anilist_connected_description">When an anime episode ends, your list moves on. Your progress there never goes down.</string>
+    <string name="anilist_how_to_connect">Open Settings, Set up from your phone. The AniList part there takes you through it in three steps.</string>
+    <string name="anilist_sign_in_ended">Your AniList sign-in has ended. Sign in again in Settings, Set up from your phone.</string>
+    <string name="anilist_disconnect_title">Sign out of AniList?</string>
+    <string name="anilist_disconnect_subtitle">Your list on AniList stays as it is. Nothing more is sent from this TV.</string>
+    <string name="licenses_attributions_anilist_body">Curtain can keep your AniList anime list up to date. Curtain is not affiliated with or endorsed by AniList.</string>
+    <string name="setup_web_anilist">AniList</string>
+    <string name="setup_web_anilist_body">To keep your anime list up to date, make a client on AniList once. It is free. Use Curtain as the name and paste the redirect address below. Series from ordinary catalogues are found through Simkl, so save the Simkl Client ID above too.</string>
+    <string name="setup_web_anilist_number">The client\'s number (ID)</string>
+    <string name="setup_web_anilist_open">Open the sign-in page</string>
+    <string name="setup_web_anilist_token">Allow Curtain there, then paste the long code it shows</string>
+</resources>

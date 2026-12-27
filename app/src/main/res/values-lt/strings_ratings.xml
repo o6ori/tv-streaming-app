@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Įvertinti</string>
+    <string name="rating_your_rating">Jūsų įvertinimas</string>
+    <string name="rating_rate_episode">Įvertinti seriją</string>
+    <string name="rating_rated">Įvertinta %1$s/10</string>
+    <string name="rating_value">%1$s iš 10</string>
+    <string name="rating_saved">Įvertinimas išsaugotas</string>
+    <string name="rating_removed">Įvertinimas pašalintas</string>
+    <string name="rating_remove">Pašalinti</string>
+    <string name="tracking_ratings_title">Įvertinimai</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Bedøm</string>
+    <string name="rating_your_rating">Din bedømmelse</string>
+    <string name="rating_rate_episode">Bedøm episode</string>
+    <string name="rating_rated">Bedømt %1$s/10</string>
+    <string name="rating_value">%1$s ud af 10</string>
+    <string name="rating_saved">Bedømmelse gemt</string>
+    <string name="rating_removed">Bedømmelse fjernet</string>
+    <string name="rating_remove">Fjern</string>
+    <string name="tracking_ratings_title">Bedømmelser</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="poster_hide_title">Hide this title</string>
+    <string name="poster_show_title">Stop hiding this title</string>
+    <string name="poster_hidden_notice">%1$s is hidden. You can bring it back in Settings, under Hidden titles.</string>
+    <string name="cd_hidden_title">Hidden</string>
+    <string name="hidden_titles_setting">Hidden titles</string>
+    <string name="hidden_titles_setting_sub">Titles this profile chose not to see. Hold OK on a poster to hide it.</string>
+    <string name="hidden_titles_none">None</string>
+    <string name="hidden_titles_dialog_title">Hidden titles</string>
+    <string name="hidden_titles_dialog_sub">Select a title to bring it back.</string>
+    <string name="hidden_titles_dialog_empty">Nothing is hidden. Hold OK on a poster and choose Hide this title.</string>
+</resources>

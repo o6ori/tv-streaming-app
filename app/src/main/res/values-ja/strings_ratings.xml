@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">評価する</string>
+    <string name="rating_your_rating">あなたの評価</string>
+    <string name="rating_rate_episode">エピソードを評価</string>
+    <string name="rating_rated">評価 %1$s/10</string>
+    <string name="rating_value">10点中%1$s点</string>
+    <string name="rating_saved">評価を保存しました</string>
+    <string name="rating_removed">評価を削除しました</string>
+    <string name="rating_remove">削除</string>
+    <string name="tracking_ratings_title">評価</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">रेट करें</string>
+    <string name="rating_your_rating">आपकी रेटिंग</string>
+    <string name="rating_rate_episode">एपिसोड रेट करें</string>
+    <string name="rating_rated">रेटिंग %1$s/10</string>
+    <string name="rating_value">10 में से %1$s</string>
+    <string name="rating_saved">रेटिंग सेव हो गई</string>
+    <string name="rating_removed">रेटिंग हटा दी गई</string>
+    <string name="rating_remove">हटाएँ</string>
+    <string name="tracking_ratings_title">रेटिंग</string>
+</resources>

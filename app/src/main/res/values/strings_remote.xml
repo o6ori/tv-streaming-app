@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_title">Phone as a remote</string>
+    <string name="remote_sub">Search with your phone\'s keyboard, and move, play and pause from it.</string>
+    <string name="remote_step_use">Keep the page open: your phone is now a remote. Or type this address in its browser:</string>
+    <string name="remote_step_stays">It works for 12 hours, only on your home network and only while this app is open.</string>
+    <string name="remote_connected">A phone is connected.</string>
+    <string name="remote_disconnect">Disconnect phones</string>
+    <string name="remote_disconnect_sub">The old code stops working at once.</string>
+    <string name="remote_web_search">Search on the TV</string>
+    <string name="remote_web_search_go">Go</string>
+    <string name="remote_web_searching">Searching…</string>
+    <string name="remote_web_none">The TV found nothing by that name.</string>
+    <string name="remote_web_opened">Open on the TV.</string>
+    <string name="remote_web_busy">The TV is showing something else. Go back on the TV first.</string>
+    <string name="remote_web_idle">Nothing is playing.</string>
+    <string name="remote_web_closed">No longer connected. Scan the code on the TV again.</string>
+    <string name="remote_web_up">Up</string>
+    <string name="remote_web_down">Down</string>
+    <string name="remote_web_left">Left</string>
+    <string name="remote_web_right">Right</string>
+    <string name="remote_web_ok">OK</string>
+    <string name="remote_web_back">Back</string>
+    <string name="remote_web_rewind">Back 10 seconds</string>
+    <string name="remote_web_forward">Forward 30 seconds</string>
+    <string name="remote_web_play">Play / Pause</string>
+</resources>

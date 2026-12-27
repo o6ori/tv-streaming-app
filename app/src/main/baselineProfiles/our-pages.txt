@@ -1,0 +1,11 @@
+# The recorded profiles predate our own pages. These keep them compiled ahead of time too, whatever a build names their lambdas.
+HSPLcom/nuvio/tv/ui/screens/home/Featured**->**(**)**
+HSPLcom/nuvio/tv/ui/screens/home/Frame**->**(**)**
+HSPLcom/nuvio/tv/ui/screens/home/ModernHome**->**(**)**
+HSPLcom/nuvio/tv/ui/screens/detail/MetaDetails**->**(**)**
+HSPLcom/nuvio/tv/ui/screens/detail/Hero**->**(**)**
+HSPLcom/nuvio/tv/ui/screens/settings/SettingsScreen**->**(**)**
+HSPLcom/nuvio/tv/ui/screens/settings/SettingsDesignSystem**->**(**)**
+HSPLcom/nuvio/tv/ui/screens/settings/SettingsV2Surfaces**->**(**)**
+HSPLcom/nuvio/tv/ui/navigation/**->**(**)**
+HSPLcom/nuvio/tv/ui/v2/navigation/**->**(**)**

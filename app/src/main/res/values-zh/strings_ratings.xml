@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">评分</string>
+    <string name="rating_your_rating">您的评分</string>
+    <string name="rating_rate_episode">为本集评分</string>
+    <string name="rating_rated">已评 %1$s/10</string>
+    <string name="rating_value">%1$s 分 (满分 10)</string>
+    <string name="rating_saved">评分已保存</string>
+    <string name="rating_removed">评分已移除</string>
+    <string name="rating_remove">移除</string>
+    <string name="tracking_ratings_title">评分</string>
+</resources>

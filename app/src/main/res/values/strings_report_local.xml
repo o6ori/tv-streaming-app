@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_local_title">Show a report on your phone</string>
+    <string name="report_local_sub">Scan a code, read the report, and pass it on if you want to</string>
+    <string name="report_local_body">The report says what the app and the TV were doing. It leaves out keys, links, addon addresses, network addresses and what you watched. The app never sends it anywhere.</string>
+    <string name="report_local_recorder_sub">Remembers playback numbers in memory, so a report made right after a problem shows what happened. Nothing is saved or sent.</string>
+    <string name="setup_web_report">Problem report</string>
+    <string name="setup_web_report_body">Read it first. Nothing was sent: only you decide who gets it.</string>
+    <string name="setup_web_report_copy">Copy the report</string>
+    <string name="setup_web_report_save">Save it as a file</string>
+    <string name="setup_web_report_copied">Copied. Paste it wherever you want to send it.</string>
+</resources>

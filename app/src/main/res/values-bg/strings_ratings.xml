@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Оцени</string>
+    <string name="rating_your_rating">Вашата оценка</string>
+    <string name="rating_rate_episode">Оцени епизода</string>
+    <string name="rating_rated">Оценено с %1$s/10</string>
+    <string name="rating_value">%1$s от 10</string>
+    <string name="rating_saved">Оценката е запазена</string>
+    <string name="rating_removed">Оценката е премахната</string>
+    <string name="rating_remove">Премахване</string>
+    <string name="tracking_ratings_title">Оценки</string>
+</resources>

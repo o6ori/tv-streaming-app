@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">تقييم</string>
+    <string name="rating_your_rating">تقييمك</string>
+    <string name="rating_rate_episode">تقييم الحلقة</string>
+    <string name="rating_rated">التقييم %1$s/10</string>
+    <string name="rating_value">%1$s من 10</string>
+    <string name="rating_saved">تم حفظ التقييم</string>
+    <string name="rating_removed">تمت إزالة التقييم</string>
+    <string name="rating_remove">إزالة</string>
+    <string name="tracking_ratings_title">التقييمات</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Beoordelen</string>
+    <string name="rating_your_rating">Je beoordeling</string>
+    <string name="rating_rate_episode">Aflevering beoordelen</string>
+    <string name="rating_rated">Beoordeeld met %1$s/10</string>
+    <string name="rating_value">%1$s uit 10</string>
+    <string name="rating_saved">Beoordeling opgeslagen</string>
+    <string name="rating_removed">Beoordeling verwijderd</string>
+    <string name="rating_remove">Verwijderen</string>
+    <string name="tracking_ratings_title">Beoordelingen</string>
+</resources>

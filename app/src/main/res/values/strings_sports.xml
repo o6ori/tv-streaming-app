@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_sports">Sports</string>
+    <string name="sports_live">Live now</string>
+    <string name="player_behind_live">Behind live</string>
+    <string name="sports_live_mark">Live</string>
+    <string name="sports_soon">Coming up</string>
+    <string name="sports_other">Channels</string>
+    <string name="sports_opening">Opening…</string>
+    <string name="sports_refresh">Refresh</string>
+    <string name="sports_links">Your links</string>
+    <string name="sports_links_body">Games and channels come only from links you added.</string>
+    <string name="sports_add">Add one from your phone</string>
+    <string name="sports_remove">Remove</string>
+    <string name="sports_nothing_plays">Nothing plays %1$s right now. It may not have started yet.</string>
+    <string name="sports_empty_title">Nothing is on right now</string>
+    <string name="sports_empty_body">Your links have no games and no channels at the moment.</string>
+    <string name="sports_unreachable">Not reachable right now: %1$s</string>
+    <string name="sports_link_nothing">No games and no channels at the moment: %1$s</string>
+    <string name="sports_list_cut">%1$s is very long. Only its first %2$d channels are shown.</string>
+    <string name="sports_game_title">%1$s at %2$s</string>
+    <string name="sports_reminder">Starts at %1$s</string>
+    <string name="sports_final">Final</string>
+    <string name="sports_off">Not played as planned</string>
+    <string name="sports_minute">Live, %1$d\'</string>
+    <string name="sports_scores">Choose sports</string>
+    <string name="sports_scores_body">Pick the leagues whose games are shown. Hold OK on a game to follow a team or see the table.</string>
+    <string name="sports_scores_no_key">Games and live scores need a free key from highlightly.net, which you type on your phone.</string>
+    <string name="sports_add_key">Add the key from your phone</string>
+    <string name="sports_hide_scores">Hide all scores</string>
+    <string name="sports_follow">Follow %1$s</string>
+    <string name="sports_unfollow">Stop following %1$s</string>
+    <string name="sports_table">Table</string>
+    <string name="sports_watch">Watch</string>
+    <string name="sports_no_link">No link for this game</string>
+    <string name="sports_no_table">The table is not available right now.</string>
+    <string name="sports_key_refused">The key for games was refused. You can add a new one from your phone.</string>
+    <string name="sports_key_used_up">Today\'s requests for games are used up. Scores go on tomorrow.</string>
+    <string name="sports_scores_unreachable">Games and scores are not reachable right now.</string>
+    <string name="sports_two_pick">Watch with a second game</string>
+    <string name="sports_two_picking">Pick the game to watch with %1$s. Press Back to stop.</string>
+    <string name="sports_two_large">Large and small</string>
+    <string name="sports_two_side">Side by side</string>
+    <string name="sports_two_swap">Swap</string>
+    <string name="sports_two_close">Close %1$s</string>
+    <string name="sports_two_other">Press OK for %1$s</string>
+    <string name="sports_two_lost">This TV can only play one game at a time. Press OK for %1$s</string>
+    <string name="sports_two_no_link">None of the links plays right now. Press OK to try again.</string>
+    <string name="sports_all">All events</string>
+    <string name="sports_all_live">All events · %1$d live</string>
+    <string name="sports_mine">My teams</string>
+    <string name="sports_choose">Choose sports</string>
+    <string name="sports_tables">Tables</string>
+    <string name="sports_football">American football</string>
+    <string name="sports_basketball">Basketball</string>
+    <string name="sports_baseball">Baseball</string>
+    <string name="sports_soccer">Soccer</string>
+    <string name="sports_versus">vs</string>
+    <string name="sports_live_note">On right now</string>
+    <string name="sports_from_links">From your links</string>
+    <string name="sports_games_note">Schedule and results</string>
+    <string name="sports_today">Today</string>
+    <string name="sports_tomorrow">Tomorrow</string>
+    <string name="sports_off_mark">Off</string>
+    <string name="sports_no_link_short">No link</string>
+    <string name="sports_overtime">Overtime</string>
+    <string name="sports_hint">OK: watch or see more  ·  Hold OK: more choices</string>
+    <string-array name="sports_quarters">
+        <item>1st quarter</item>
+        <item>2nd quarter</item>
+        <item>3rd quarter</item>
+        <item>4th quarter</item>
+    </string-array>
+    <string-array name="sports_halves">
+        <item>1st half</item>
+        <item>2nd half</item>
+    </string-array>
+</resources>

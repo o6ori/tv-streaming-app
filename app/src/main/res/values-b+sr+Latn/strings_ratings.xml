@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Oceni</string>
+    <string name="rating_your_rating">Vaša ocena</string>
+    <string name="rating_rate_episode">Oceni epizodu</string>
+    <string name="rating_rated">Ocenjeno %1$s/10</string>
+    <string name="rating_value">%1$s od 10</string>
+    <string name="rating_saved">Ocena je sačuvana</string>
+    <string name="rating_removed">Ocena je uklonjena</string>
+    <string name="rating_remove">Ukloni</string>
+    <string name="tracking_ratings_title">Ocene</string>
+</resources>

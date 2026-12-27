@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Puntuar</string>
+    <string name="rating_your_rating">Tu puntuación</string>
+    <string name="rating_rate_episode">Puntuar episodio</string>
+    <string name="rating_rated">Puntuado con %1$s/10</string>
+    <string name="rating_value">%1$s de 10</string>
+    <string name="rating_saved">Puntuación guardada</string>
+    <string name="rating_removed">Puntuación eliminada</string>
+    <string name="rating_remove">Quitar</string>
+    <string name="tracking_ratings_title">Puntuaciones</string>
+</resources>

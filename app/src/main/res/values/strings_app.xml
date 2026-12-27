@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="needs_debrid_title">This source needs a debrid service</string>
+    <string name="needs_debrid_body">Add the key of your debrid service in Settings, under Integrations, or pick a source that has a direct link.</string>
+    <string name="needs_debrid_close">Close</string>
+    <string name="link_problem_empty">Type or paste a link first.</string>
+    <string name="link_problem_not_a_link">This isn\'t a complete link. It should look like https://example.com/manifest.json.</string>
+    <string name="link_problem_unsupported">This kind of link can\'t be used here. Links that start with https://, http:// or stremio:// can.</string>
+    <string name="link_problem_torrent">Torrent and magnet links can\'t be added here. An addon finds them, and your debrid service plays them.</string>
+    <string name="add_source_play">Add a source to play</string>
+    <string name="add_source_message">There is nothing to play from yet. Add an addon that finds sources.</string>
+    <string name="debrid_needs_addon">A debrid service plays what an addon finds. Without an addon that finds sources, titles can\'t be played.</string>
+</resources>

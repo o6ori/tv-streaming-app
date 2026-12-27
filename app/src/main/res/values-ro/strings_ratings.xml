@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Evaluează</string>
+    <string name="rating_your_rating">Evaluarea ta</string>
+    <string name="rating_rate_episode">Evaluează episodul</string>
+    <string name="rating_rated">Evaluat cu %1$s/10</string>
+    <string name="rating_value">%1$s din 10</string>
+    <string name="rating_saved">Evaluare salvată</string>
+    <string name="rating_removed">Evaluare eliminată</string>
+    <string name="rating_remove">Elimină</string>
+    <string name="tracking_ratings_title">Evaluări</string>
+</resources>

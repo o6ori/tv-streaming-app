@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="first_run_phone">Set up from your phone</string>
+    <string name="first_run_phone_body">The quickest way: scan one code, then paste your service\'s key and your addon\'s address on the phone.</string>
+    <string name="first_run_phone_do">Show the code</string>
+    <string name="first_run_service">Connect a service</string>
+    <string name="first_run_service_body">A debrid service such as AllDebrid or Real-Debrid makes streams start fast. You can also type its key here with the remote.</string>
+    <string name="first_run_service_do">Choose a service</string>
+    <string name="first_run_addon">Add an addon</string>
+    <string name="first_run_addon_body">Addons find the streams. The ones already here only list titles and subtitles, so you need the address of one you use that has streams.</string>
+    <string name="first_run_addon_do">Add an addon</string>
+    <string name="first_run_tv">Check this TV</string>
+    <string name="first_run_tv_body">Finds out what your TV can show and how fast your connection is, so the app picks sources that play well. It takes about five minutes.</string>
+    <string name="first_run_tv_do">Start the check</string>
+    <string name="first_run_play">Play something</string>
+    <string name="first_run_play_body">Pick a film or a show on Home and press Play. The app starts the best source by itself.</string>
+    <string name="first_run_play_do">Go to Home and pick</string>
+    <string name="first_run_skip">Skip this step</string>
+    <string name="first_run_home_now">Go to Home and finish later</string>
+    <string name="first_run_home">Go to Home</string>
+    <string name="first_run_ready">You are ready</string>
+    <string name="first_run_later">You can finish this later</string>
+    <string name="first_run_ready_body">Everything here can be changed later in Settings.</string>
+    <string name="first_run_later_body">Nothing can play until you add an addon. What is left stays at the top of Home.</string>
+    <string name="first_run_done">done</string>
+    <string name="first_run_skipped">skipped</string>
+    <string name="first_run_bar">Finish setting up</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Classificar</string>
+    <string name="rating_your_rating">A tua classificação</string>
+    <string name="rating_rate_episode">Classificar episódio</string>
+    <string name="rating_rated">Classificado com %1$s/10</string>
+    <string name="rating_value">%1$s em 10</string>
+    <string name="rating_saved">Classificação guardada</string>
+    <string name="rating_removed">Classificação removida</string>
+    <string name="rating_remove">Remover</string>
+    <string name="tracking_ratings_title">Classificações</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Vurder</string>
+    <string name="rating_your_rating">Din vurdering</string>
+    <string name="rating_rate_episode">Vurder episode</string>
+    <string name="rating_rated">Vurdert %1$s/10</string>
+    <string name="rating_value">%1$s av 10</string>
+    <string name="rating_saved">Vurdering lagret</string>
+    <string name="rating_removed">Vurdering fjernet</string>
+    <string name="rating_remove">Fjern</string>
+    <string name="tracking_ratings_title">Vurderinger</string>
+</resources>

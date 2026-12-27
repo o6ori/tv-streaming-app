@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="debrid_account_refused">%1$s turned your account away. Sign in again under Settings, Debrid, or check that your plan is still paid.</string>
+    <string name="debrid_file_refused">Your debrid service will not play this file. Choose another source.</string>
+    <string name="debrid_no_paid_plan">%1$s is connected, but the account has no paid plan, so films will not play from it yet.</string>
+    <string name="debrid_key_refused">%1$s did not accept this key.</string>
+    <string name="debrid_unreachable">%1$s did not answer. Check the connection and try again.</string>
+</resources>

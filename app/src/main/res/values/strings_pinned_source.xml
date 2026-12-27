@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_reason_pinned">your pinned source</string>
+    <string name="card_rules_pin">Always use this for this title</string>
+    <string name="card_rules_pin_sub">Play starts with this release first. For a show it also goes for the next episodes.</string>
+    <string name="card_rules_unpin">Stop using this for this title</string>
+    <string name="card_rules_unpin_sub">Play picks the best source by your rules again.</string>
+</resources>

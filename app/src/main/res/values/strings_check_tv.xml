@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="check_tv_title">Check this TV</string>
+    <string name="check_tv_intro">Plays short clips, measures your internet speed, then suggests settings. It takes about five minutes. Nothing changes until you choose Apply.</string>
+    <string name="check_tv_row_subtitle">Video and sound formats, internet speed, and the settings that suit them</string>
+    <string name="check_tv_start">Start the check</string>
+    <string name="check_tv_start_again">Check again</string>
+    <string name="check_tv_stop">Stop</string>
+    <string name="check_tv_step_formats">Step 1 of 3: playing the test clips…</string>
+    <string name="check_tv_step_speed">Step 2 of 3: measuring your internet speed…</string>
+    <string name="check_tv_step_tuning">Step 3 of 3: trying download settings on the last title you played. This can take a few minutes…</string>
+    <string name="check_tv_note_stopped">The check was stopped. None of your settings changed.</string>
+    <string name="check_tv_note_formats_failed">The test clips couldn\'t play to the end, so the formats are not checked this time.</string>
+    <string name="check_tv_note_no_internet">No internet speed was measured. See if the TV is online, then check again.</string>
+    <string name="check_tv_note_nothing_played">Nothing has been played yet, so download settings were left alone. Watch something for a minute, then check again.</string>
+    <string name="check_tv_note_tuning_failed">Download settings couldn\'t be tried on the last title you played, so they were left alone.</string>
+    <string name="check_tv_found">What this TV can do</string>
+    <string name="check_tv_suggestions">Suggested settings</string>
+    <string name="check_tv_nothing_to_change">Your settings already suit this TV.</string>
+    <string name="check_tv_suggest_style">Use the %1$s style</string>
+    <string name="check_tv_suggest_mark">Warn about %1$s</string>
+    <string name="check_tv_suggest_mark_why">No clip in this format played on this TV.</string>
+    <string name="check_tv_suggest_sound">Decode %1$s in the app</string>
+    <string name="check_tv_suggest_sound_why">The sound system didn\'t take this format, so the app decodes it.</string>
+    <string name="check_tv_suggest_tune">Tune downloads and buffering</string>
+    <string name="check_tv_suggest_tune_why">Changes: %1$s</string>
+    <string name="check_tv_apply">Apply</string>
+    <string name="check_tv_undo">Undo the last Apply</string>
+    <string name="check_tv_undo_sub">Puts every setting back as it was before.</string>
+    <string name="check_tv_applied">Applied. You can undo it here at any time.</string>
+    <string name="check_tv_undone">Everything is back as it was.</string>
+    <string name="check_tv_settings_changed">A setting changed since the check. Check again before you apply.</string>
+    <string name="check_tv_each_format">See each format</string>
+</resources>

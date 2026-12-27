@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">Beri nilai</string>
+    <string name="rating_your_rating">Nilai Anda</string>
+    <string name="rating_rate_episode">Beri nilai episode</string>
+    <string name="rating_rated">Dinilai %1$s/10</string>
+    <string name="rating_value">%1$s dari 10</string>
+    <string name="rating_saved">Nilai disimpan</string>
+    <string name="rating_removed">Nilai dihapus</string>
+    <string name="rating_remove">Hapus</string>
+    <string name="tracking_ratings_title">Rating</string>
+</resources>

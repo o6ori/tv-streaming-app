@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_more">More</string>
+    <string name="settings_more_subtitle">Things you only need now and then</string>
+    <string name="settings_more_scout">Suggestions based on what you like, and where they come from</string>
+    <string name="settings_more_tracking">Connect Trakt, Simkl and others, so what you watch is kept there too</string>
+    <string name="settings_more_advanced">Speed, network, storage and tests. Most people never need these</string>
+    <string name="settings_more_backup">Keep a copy of your settings and profiles, or bring one back</string>
+    <string name="settings_more_report">Show what went wrong on your phone, so you can pass it on</string>
+    <string name="settings_more_about">The version you have, updates and licences</string>
+    <string name="settings_more_debug">Test switches, only in this test version</string>
+    <string name="settings_sections_advanced">Advanced</string>
+    <string name="settings_sections_advanced_playback">Player, remote buttons, picture and buffering. The defaults suit almost everyone</string>
+    <string name="settings_sections_advanced_layout">Menu, calendar, poster depth, your own posters and badges. The defaults suit almost everyone</string>
+</resources>

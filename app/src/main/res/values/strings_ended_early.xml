@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_ended_early">This source stopped before the end. Your place is saved. Try another source to go on from here.</string>
+</resources>

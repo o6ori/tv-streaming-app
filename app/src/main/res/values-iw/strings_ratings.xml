@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rating_rate">דירוג</string>
+    <string name="rating_your_rating">הדירוג שלך</string>
+    <string name="rating_rate_episode">דירוג הפרק</string>
+    <string name="rating_rated">דורג %1$s/10</string>
+    <string name="rating_value">%1$s מתוך 10</string>
+    <string name="rating_saved">הדירוג נשמר</string>
+    <string name="rating_removed">הדירוג הוסר</string>
+    <string name="rating_remove">הסרה</string>
+    <string name="tracking_ratings_title">דירוגים</string>
+</resources>

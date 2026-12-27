@@ -86,6 +86,8 @@ fun GridContentCard(
     downFocusRequester: FocusRequester? = null,
     depthSurface: CardDepthSurface = CardDepthSurface.POSTERS,
     showReleaseInfo: Boolean = false,
+    /** The scores along the bottom; off where a page shows one of its own. */
+    showScores: Boolean = true,
     onLongPress: (() -> Unit)? = null,
     onFocused: () -> Unit = {}
 ) {
@@ -415,7 +417,7 @@ fun GridContentCard(
                             .zIndex(1.9f)
                     )
                 }
-                PosterScoreStrip(
+                if (showScores) PosterScoreStrip(
                     itemId = item.id,
                     itemType = item.apiType,
                     modifier = Modifier.matchParentSize().zIndex(1.7f)

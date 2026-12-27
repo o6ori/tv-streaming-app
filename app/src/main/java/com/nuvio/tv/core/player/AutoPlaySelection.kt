@@ -119,6 +119,34 @@ object AutoPlaySelection {
         return pick.stream
     }
 
+    /**
+     * What [select] would play from the streams that arrived so far, when that is a great source
+     * ([StreamChoice.isGreat]) and auto play need not wait for the add-ons still searching; else null. With a binge
+     * group to continue it is always null: the same release may still be on its way.
+     */
+    fun selectGreat(
+        streams: List<Stream>,
+        inputs: Inputs,
+        debridStreamPreferences: DebridStreamPreferences?,
+        runtimeMs: Long?,
+        rules: StreamRules? = null,
+        originalLanguage: String? = null,
+        anime: Boolean = false,
+        airingSeason: Int? = null
+    ): Stream? {
+        if (inputs.mode != StreamAutoPlayMode.QUALITY_RANK || inputs.preferredBingeGroup != null || streams.isEmpty()) return null
+        val compiled = rulesFor(inputs, debridStreamPreferences, rules)
+        if (compiled.isCustom) {
+            val pick = StreamChoice.choose(streams, compiled, Purpose.AUTO_PLAY, runtimeMs = runtimeMs) ?: return null
+            return pick.takeIf { StreamChoice.isGreat(StreamChoice.rank(listOf(it), compiled, runtimeMs = runtimeMs), it, compiled, originalLanguage) }
+        }
+        val list = StreamChoice.rank(streams, compiled, runtimeMs = runtimeMs, originalLanguage = originalLanguage, anime = anime, airingSeason = airingSeason)
+        val pick = StreamChoice.pick(list, compiled, Purpose.AUTO_PLAY) ?: return null
+        if (!StreamChoice.isGreat(list, pick.stream, compiled, originalLanguage)) return null
+        notePick(compiled, list, pick)
+        return pick.stream
+    }
+
     private fun notePick(rules: StreamRules, list: RankedList, pick: Pick) {
         val runnerUp = list.shown.firstOrNull { it.stream !== pick.stream }
         fun words(reasons: List<Reason>) = reasons.joinToString(",") { r -> r.arg?.let { "${r.kind.name.lowercase()}:$it" } ?: r.kind.name.lowercase() }

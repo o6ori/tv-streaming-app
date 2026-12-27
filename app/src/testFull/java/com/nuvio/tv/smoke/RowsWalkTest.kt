@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.view.KeyEvent
 import androidx.test.core.app.ActivityScenario
 import com.nuvio.tv.core.tmdb.TmdbKey
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import com.nuvio.tv.launcher.AppIconDefault
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -126,23 +127,39 @@ class RowsWalkTest : AppWalk() {
     }
 
     @Test
-    fun theServiceCardsShowAndOpen() {
+    fun theServiceCardsShowAndOpenAsRows() {
         TmdbKey.init(RuntimeEnvironment.getApplication())
         TmdbKey.save("0123456789abcdef0123456789abcdef")
+        val addon = PretendAddon()
+        askForTmdbAt(addon.url)
         try {
-            walk { app ->
-                app.press(KeyEvent.KEYCODE_DPAD_DOWN, 40)
-                app.picture("s1-down")
-                app.press(KeyEvent.KEYCODE_DPAD_RIGHT, 40)
-                app.picture("s2-right")
+            walk({ addon }) { app ->
+                app.picture("s1-cards")
                 app.press(KeyEvent.KEYCODE_DPAD_CENTER, 60)
                 app.picture("s3-open")
+                app.press(KeyEvent.KEYCODE_DPAD_RIGHT, 30)
+                app.picture("s3b-right")
+                repeat(2) { app.press(KeyEvent.KEYCODE_DPAD_DOWN, 30) }
+                app.picture("s3c-new-movies")
                 app.press(KeyEvent.KEYCODE_BACK, 40)
                 app.picture("s4-back")
+                val asked = addon.asked.filter { "/3/discover/" in it && "with_watch_providers" in it }
+                assertTrue(asked.toString(), asked.any { "/movie" in it && "primary_release_date.desc" in it && "vote_count.gte=20" in it && "release_date.lte=" in it })
+                assertTrue(asked.toString(), asked.any { "/tv" in it && "vote_average.desc" in it && "vote_count.gte=300" in it })
             }
         } finally {
             TmdbKey.save("")
         }
+    }
+
+    /** TMDB is the pretend add-on's server for this app: its address sits in the one Retrofit the app has for it. */
+    private fun askForTmdbAt(address: String) {
+        val app = RuntimeEnvironment.getApplication() as dagger.hilt.internal.GeneratedComponentManager<*>
+        val component = app.generatedComponent()
+        val retrofit = generateSequence<Class<*>>(component.javaClass) { it.superclass }.flatMap { it.declaredFields.asSequence() }
+            .first { it.name.contains("tmdbRetrofit", ignoreCase = true) }.apply { isAccessible = true }.get(component)
+            .let { (it as javax.inject.Provider<*>).get() as retrofit2.Retrofit }
+        retrofit2.Retrofit::class.java.getDeclaredField("baseUrl").apply { isAccessible = true }.set(retrofit, address.plus("/3/").toHttpUrl())
     }
 
     private fun ActivityScenario<AppIconDefault>.wordsUnderTheFrame(): Boolean {

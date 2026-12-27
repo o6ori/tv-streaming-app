@@ -681,7 +681,7 @@ open class MainActivity : ComponentActivity() {
 
             val localAvatars by localProfileAvatars.avatars.collectAsState()
             val activeProfileAvatarImageUrl = remember(activeProfile, avatarCatalog, localAvatars) {
-                activeProfile?.let { localAvatars[it.id] }?.let(com.nuvio.tv.core.party.PartyAvatars::imageUri)
+                activeProfile?.let { localAvatars[it.id] }?.let(localProfileAvatars::picture)
                     ?: activeProfile?.avatarUrl?.takeIf { it.isNotBlank() }
                     ?: activeProfile?.avatarId?.let { avatarRepository.getAvatarImageUrl(it, avatarCatalog) }
             }

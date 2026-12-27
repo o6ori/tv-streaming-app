@@ -416,7 +416,8 @@ class PartyRuntime @Inject constructor(
      */
     fun profileAvatar(): String? {
         val active = profileManager.activeProfile
-        active?.let { localAvatars.get(it.id) }?.let { return it }
+        // A photo stays on this box; the party sees the profile's own avatar or its initial.
+        active?.let { localAvatars.get(it.id) }?.takeIf(PartyAvatars::isBundled)?.let { return it }
         PartyInvites.cleanImage(active?.avatarUrl)?.let { return it }
         val id = active?.avatarId ?: return null
         if (avatarCatalog.any { it.id == id && it.memberOnly }) return PartyAvatars.memberRef(id)

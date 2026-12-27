@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.catalog
 
 import com.nuvio.tv.core.image.ServiceCardArt
+import com.nuvio.tv.domain.model.FolderViewMode
 import com.nuvio.tv.domain.model.TmdbCollectionMediaType
 import com.nuvio.tv.domain.model.TmdbCollectionSource
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,11 +18,13 @@ import org.junit.Test
 class ServiceCardsTest {
     private val key = MutableStateFlow("")
     private var offered: Set<Int>? = setOf(8, 119, 337)
+    private var today = java.time.LocalDate.of(2026, 12, 27)
     private val cards = ServiceCards(
         keys = key,
         region = { "GB" },
-        words = { ServiceCards.Words("Streaming services", "Movies", "Shows") },
-        offered = { _, _ -> offered }
+        words = { ServiceCards.Words("Streaming services", ServiceRow.entries.associateWith { it.name }) },
+        offered = { _, _ -> offered },
+        today = { today }
     )
 
     @Test
@@ -34,13 +37,26 @@ class ServiceCardsTest {
     }
 
     @Test
-    fun `only services of the viewer's country show, and each opens its popular shows and movies there`() = runBlocking {
+    fun `only services of the viewer's country show, and each opens rows of what is there`() = runBlocking {
         key.value = "k"
         val row = withTimeout(5_000) { cards.collections.take(2).toList() }.last().single()
         assertEquals(listOf("Netflix", "Prime Video", "Disney+"), row.folders.map { it.title })
         val sources = row.folders[1].sources.map { it as TmdbCollectionSource }
-        assertEquals(listOf(TmdbCollectionMediaType.TV, TmdbCollectionMediaType.MOVIE), sources.map { it.mediaType })
+        assertEquals(ServiceRow.entries.map { it.name }, sources.map { it.title })
+        assertEquals(List(3) { listOf(TmdbCollectionMediaType.TV, TmdbCollectionMediaType.MOVIE) }.flatten(), sources.map { it.mediaType })
+        assertEquals(listOf(null, null, 20, 20, 300, 300), sources.map { it.filters.voteCountGte })
+        assertEquals(listOf(null, null, "2026-12-27", "2026-12-27", null, null), sources.map { it.filters.releaseDateLte })
+        assertEquals(FolderViewMode.FOLLOW_LAYOUT, row.viewMode)
         assertTrue(sources.all { it.filters.watchRegion == "GB" && it.filters.withWatchProviders == "119" })
+    }
+
+    @Test
+    fun `a page opened days later asks for what is out by then`() = runBlocking {
+        key.value = "k"
+        withTimeout(5_000) { cards.collections.take(2).toList() }
+        today = today.plusDays(3)
+        val opened = cards.collectionForFolders(ServiceCards.COLLECTION_ID)!!.folders[0].sources.map { (it as TmdbCollectionSource).filters.releaseDateLte }
+        assertEquals(listOf(null, null, "2026-12-30", "2026-12-30", null, null), opened)
     }
 
     @Test
@@ -72,7 +88,7 @@ class ServiceCardsTest {
     @Test
     fun `the row is there before its pictures are`() = runBlocking {
         val row = ServiceCards(
-            keys = MutableStateFlow("k"), region = { "GB" }, words = { ServiceCards.Words("Streaming services", "Movies", "Shows") }, offered = { _, _ -> setOf(8) },
+            keys = MutableStateFlow("k"), region = { "GB" }, words = { ServiceCards.Words("Streaming services", ServiceRow.entries.associateWith { it.name }) }, offered = { _, _ -> setOf(8) },
             scenes = { _, _, _ -> kotlinx.coroutines.flow.flowOf(emptyMap(), mapOf(StreamingService.NETFLIX to "https://p/a.jpg")) }
         )
         val pictures = withTimeout(5_000) { row.collections.take(3).toList() }.drop(1).map { ServiceCardArt.sceneOf(it.single().folders.single().coverImageUrl!!) }

@@ -155,6 +155,52 @@ object StreamChoice {
     }
 
     /**
+     * True when [pick], the best of what has arrived so far, is so good that the add-ons still searching could at most
+     * bring a slightly better one: ready to play, as sharp as these rules want it, from a proper release, and with
+     * nothing against it. Only for best quality auto play; a source order of the viewer's own waits as before.
+     */
+    fun isGreat(list: RankedList, pick: Stream, rules: StreamRules, originalLanguage: String? = null): Boolean {
+        if (rules.autoPlay.mode != StreamAutoPlayMode.QUALITY_RANK || rules.sourcePriority != null || list.nothingMatched) return false
+        val item = list.shown.firstOrNull { it.stream === pick } ?: return false
+        val traits = item.traits
+        if (item.tier == Tier.MAY_BUFFER || traits.readiness != Readiness.READY) return false
+        if (item.reasons.any { it.kind in AGAINST } || traits.flags.any { it in NOT_GREAT }) return false
+        if (traits.source != SourceType.REMUX && traits.source != SourceType.BLURAY && traits.source != SourceType.WEB_DL) return false
+        if (minOf(traits.resolution ?: 0, 2160) < sharpestWanted(rules)) return false
+        val showsHdr = !rules.device.known || rules.device.hdr.isNotEmpty()
+        if ((traits.resolution ?: 0) >= 2160 && showsHdr && traits.hdr.isEmpty()) return false
+        val language = originalLanguage?.lowercase()?.take(2)
+        if (language != null && traits.languages.isNotEmpty() && language !in traits.languages) return false
+        if (rules.isCustom) return rules.legacy?.preferredLanguages.isNullOrEmpty()
+        if (rules.topGroupsFirst && (item.topTier ?: Int.MAX_VALUE) > FIRST_TRUSTED_TIER) return false
+        if (rules.best != null && item.reasons.none { it.kind == ReasonKind.SEADEX_BEST }) return false
+        val preset = StylePresets.defaultChoices(rules.style)
+        val title = TitleFacts(language)
+        return rules.choices.none { (trait, choice) ->
+            choice == Choice.PREFER && preset[trait] != Choice.PREFER && trait != Trait.OriginalLanguage && !matches(trait, traits, pick, title)
+        }
+    }
+
+    /** How long auto play still listens for other add-ons once it has a great source. */
+    const val GREAT_GRACE_MS = 500L
+
+    private val AGAINST = setOf(ReasonKind.LOW_QUALITY_GROUP, ReasonKind.SMALL_FOR_LABEL, ReasonKind.DEBRID_MAY_REFUSE,
+        ReasonKind.UNTRUSTED_4K_ENCODE, ReasonKind.MAY_BUFFER, ReasonKind.NEEDS_DOWNLOAD)
+    private val NOT_GREAT = setOf(StreamFlag.DUBBED, StreamFlag.HARDCODED_SUBS, StreamFlag.SAMPLE, StreamFlag.DISC_IMAGE,
+        StreamFlag.THREE_D, StreamFlag.AI_UPSCALE)
+    /** The first of the trusted lists' own tiers in [RankedStream.topTier]; what comes before it is the viewer's or SeaDex's. */
+    private const val FIRST_TRUSTED_TIER = 3
+
+    /** The resolution these rules put first. */
+    private fun sharpestWanted(rules: StreamRules): Int {
+        val legacy = rules.legacy
+        if (rules.isCustom) return minOf(legacy?.preferredResolutions?.firstOrNull { it !in legacy.excludedResolutions }?.value ?: 2160, 2160)
+        rules.choices.entries.firstNotNullOfOrNull { (trait, choice) -> (trait as? Trait.Resolution)?.p?.takeIf { choice == Choice.MUST } }?.let { return it }
+        return StylePresets.weights(rules.style).resolution.entries
+            .filter { (p, _) -> rules.choices[Trait.Resolution(p)] != Choice.NEVER }.maxByOrNull { it.value }?.key ?: 2160
+    }
+
+    /**
      * "Matches my preferences" for source priority: shown (passes Must have, Never and the TV), fits the speed
      * (not in May buffer) and ready to play. A lower source never wins only because it scores a little higher.
      */

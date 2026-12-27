@@ -1051,30 +1051,52 @@ private fun FollowLayoutContent(
                 )
             }
         }
-        HomeLayout.MODERN -> ModernHomeContent(
-            uiState = homeState,
-            modernPresentation = homeState.modernHomePresentation,
-            focusState = focusState,
-            enrichingItemId = { enrichingItemId.value },
-            enrichedPreviews = { enrichedPreviews.value },
-            failedEnrichmentIds = { failedEnrichmentIds.value },
-            trailerPreviewUrls = trailerPreviewUrls,
-            trailerPreviewAudioUrls = trailerPreviewAudioUrls,
-            onNavigateToDetail = onNavigateToDetail,
-            onContinueWatchingClick = noOpCwClick,
-            onRequestTrailerPreview = onRequestTrailerPreview,
-            onLoadMoreCatalog = onLoadMoreCatalog,
-            onRemoveContinueWatching = noOpRemoveCw,
-            isCatalogItemWatched = isItemWatched,
-            onCatalogItemLongPress = onCatalogItemLongPress,
-            onNavigateToFolderDetail = noOpFolderDetail,
-            onItemFocus = onItemFocus,
-            onPreloadAdjacentItem = onPreloadAdjacentItem,
-            onSaveFocusState = onSaveFocusState,
-            onFocusedRowKeyChanged = onFocusedRowKeyChanged,
-            scrollToTopTrigger = scrollToTopTrigger,
-            blockLeftOnFirstExpandedItem = true
-        )
+        HomeLayout.MODERN -> Box(modifier = Modifier.fillMaxSize()) {
+            val sourceTabs = uiState.tabs.filter { !it.isAllTab }
+            if (sourceTabs.none { it.isLoading || it.catalogRow?.items?.isNotEmpty() == true }) {
+                com.nuvio.tv.ui.components.EmptyScreenState(
+                    title = stringResource(R.string.search_no_results_title),
+                    subtitle = sourceTabs.firstNotNullOfOrNull { it.error }.orEmpty(),
+                    modifier = Modifier.align(Alignment.Center)
+                )
+            } else {
+                ModernHomeContent(
+                    uiState = homeState,
+                    modernPresentation = homeState.modernHomePresentation,
+                    focusState = focusState,
+                    enrichingItemId = { enrichingItemId.value },
+                    enrichedPreviews = { enrichedPreviews.value },
+                    failedEnrichmentIds = { failedEnrichmentIds.value },
+                    trailerPreviewUrls = trailerPreviewUrls,
+                    trailerPreviewAudioUrls = trailerPreviewAudioUrls,
+                    onNavigateToDetail = onNavigateToDetail,
+                    onContinueWatchingClick = noOpCwClick,
+                    onRequestTrailerPreview = onRequestTrailerPreview,
+                    onLoadMoreCatalog = onLoadMoreCatalog,
+                    onRemoveContinueWatching = noOpRemoveCw,
+                    isCatalogItemWatched = isItemWatched,
+                    onCatalogItemLongPress = onCatalogItemLongPress,
+                    onNavigateToFolderDetail = noOpFolderDetail,
+                    onItemFocus = onItemFocus,
+                    onPreloadAdjacentItem = onPreloadAdjacentItem,
+                    onSaveFocusState = onSaveFocusState,
+                    onFocusedRowKeyChanged = onFocusedRowKeyChanged,
+                    scrollToTopTrigger = scrollToTopTrigger,
+                    blockLeftOnFirstExpandedItem = true
+                )
+            }
+            // The place of the top menu, which this page does not have.
+            uiState.folder?.takeUnless { it.hideTitle }?.let { folder ->
+                Text(
+                    text = folder.title,
+                    style = MaterialTheme.typography.headlineMedium.copy(textDirection = folder.title.contentTextDirection()),
+                    color = NuvioTheme.colors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.TopStart).padding(start = 24.dp, top = 22.dp)
+                )
+            }
+        }
     }
 }
 

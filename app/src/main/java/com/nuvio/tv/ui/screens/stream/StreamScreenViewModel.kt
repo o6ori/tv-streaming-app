@@ -926,6 +926,33 @@ class StreamScreenViewModel @Inject constructor(
                 return now >= priorityWaitUntilMs
             }
 
+            // A great source need not wait for slower add-ons: they get a moment longer, then it plays.
+            var greatSinceMs = 0L
+            var greatLatest: List<AddonStreams>? = null
+            suspend fun greatPick(streams: List<Stream>, groups: List<AddonStreams>, applyAgain: suspend (List<AddonStreams>) -> Unit): Stream? {
+                if (!directAutoPlayFlowEnabledForSession || autoPlayHandledForSession || resolvedAutoPlayTarget || streams.isEmpty()) return null
+                if (!PlayerSettings.isBoundedTimeout(playerSettings.streamAutoPlayTimeoutSeconds)) return null
+                if (partyHostMedia != null || serverFirstNames.isNotEmpty() || holdingForUsenet()) return null
+                greatLatest = groups
+                val rules = rulesNow()
+                val pick = withContext(Dispatchers.Default) {
+                    AutoPlaySelection.selectGreat(streams, autoPlayInputs, latestDebridStreamPreferences, runtimeMs(), rules,
+                        originalLanguage = contentLanguage, anime = animeTitle(), airingSeason = airingSeason())
+                } ?: return null
+                val now = SystemClock.elapsedRealtime()
+                if (greatSinceMs == 0L) {
+                    // It may have been there for a while, from the search the title's page started.
+                    greatSinceMs = com.nuvio.tv.core.stream.StreamPrefetchCache.answeredAtMs(contentType, videoId, season, episode)?.coerceAtMost(now) ?: now
+                    if (now - greatSinceMs < StreamChoice.GREAT_GRACE_MS) launch {
+                        delay(StreamChoice.GREAT_GRACE_MS - (now - greatSinceMs))
+                        if (!resolvedAutoPlayTarget && !autoPlayHandledForSession && !streamLoadCompleted) greatLatest?.let { applyAgain(it) }
+                    }
+                }
+                if (now - greatSinceMs < StreamChoice.GREAT_GRACE_MS || resolvedAutoPlayTarget || autoPlayHandledForSession) return null
+                android.util.Log.i(TAG, "GREAT_SOURCE after=${now - usenetClockT0}ms groups=${groups.size}")
+                return pick
+            }
+
             suspend fun applySuccess(addonStreamGroups: List<AddonStreams>, isAllLoaded: Boolean) {
                 val applyT0 = SystemClock.elapsedRealtime()
                 val selectionRules = rulesNow()
@@ -1047,7 +1074,7 @@ class StreamScreenViewModel @Inject constructor(
                     }.takeUnless { resolvedAutoPlayTarget || autoPlayHandledForSession }
                 } else null
                 val selectedAutoPlayStream = partyPick ?: serverFirst ?: earlyBingeGroupMatch ?: if (!shouldAutoSelect) {
-                    null
+                    if (isAllLoaded) null else greatPick(allStreams, addonStreamGroups) { applySuccess(it, isAllLoaded = false) }
                 } else {
                     val gateT0 = SystemClock.elapsedRealtime()
                     val outcome = PrefetchedSelectionGate.resolve(

@@ -38,7 +38,7 @@ class OwnSurfacesTest : AppWalk() {
         app.press(KEYCODE_BACK, 30)
         repeat(2) { app.press(KEYCODE_DPAD_UP, 12) }
         listOf("4-search", "5-shows", "6-movies", "7-for-you", "8-settings").forEachIndexed { page, name ->
-            if (page > 0) app.press(KEYCODE_DPAD_UP, 6)
+            if (page > 0) app.toTheMenu(page)
             app.towardsPage(page)
             app.press(KEYCODE_DPAD_CENTER, 40)
             app.atRest(name)
@@ -67,7 +67,7 @@ class OwnSurfacesTest : AppWalk() {
         app.settle(20)
         app.press(KEYCODE_DPAD_UP, 6)
         listOf("Search", "Shows", "Movies", "For you", "Settings").forEachIndexed { page, name ->
-            if (page > 0) app.press(KEYCODE_DPAD_UP, 6)
+            if (page > 0) app.toTheMenu(page)
             app.towardsPage(page)
             app.press(KEYCODE_DPAD_CENTER, 0, steps = 0)
             app.onTheWay("to $name")
@@ -77,6 +77,10 @@ class OwnSurfacesTest : AppWalk() {
         app.onTheWay("back from Settings")
         assertEquals("", tooMuch.joinToString("\n"))
     }
+
+    /** From the letters of Search the typed words come first. */
+    private fun ActivityScenario<com.nuvio.tv.launcher.AppIconDefault>.toTheMenu(page: Int) =
+        repeat(if (page == 1) 2 else 1) { press(KEYCODE_DPAD_UP, 6) }
 
     /** Search is left of Home, so the page after it is two steps to the right. */
     private fun ActivityScenario<com.nuvio.tv.launcher.AppIconDefault>.towardsPage(page: Int) = when (page) {

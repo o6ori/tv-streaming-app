@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.profile
 
 import com.nuvio.tv.core.profile.LocalProfileAvatars
+import com.nuvio.tv.core.profile.ProfilePhotos
 import com.nuvio.tv.core.atmosphere.AtmosphereClock
 import com.nuvio.tv.core.atmosphere.motion.AtmosMotions
 import com.nuvio.tv.domain.model.AtmosphereTheme
@@ -659,6 +660,8 @@ fun ProfileSelectionScreen(
                 profiles = profiles,
                 avatarCatalog = avatarCatalog,
                 isCreating = isCreating,
+                pictureOf = viewModel::getAvatarImageUrl,
+                keepPhoto = viewModel::keepPhoto,
                 onDismiss = { if (!isCreating) showCreateProfile = false },
                 onCreateProfile = { name, colorHex, avatarId, copyFromProfileId, copyProviderCredentials, copyServerSignIns ->
                     viewModel.createProfile(
@@ -707,6 +710,7 @@ fun ProfileSelectionScreen(
                 hasProfileBackgroundAccess = hasProfileBackgroundAccess,
                 isSaving = isSaving,
                 avatarUrlResolver = { avatarId -> viewModel.getAvatarImageUrl(avatarId) },
+                keepPhoto = viewModel::keepPhoto,
                 onDismiss = { profileToEdit = null },
                 ratingLimit = ratingLimits[profile.id],
                 ratingLimitOwner = profiles.firstOrNull { it.isPrimary }?.name?.takeIf { !profile.isPrimary },
@@ -1670,6 +1674,8 @@ internal fun CreateProfileOverlay(
     profiles: List<UserProfile>,
     avatarCatalog: List<AvatarCatalogItem>,
     isCreating: Boolean,
+    pictureOf: (String?) -> String?,
+    keepPhoto: (ByteArray) -> String?,
     onDismiss: () -> Unit,
     onCreateProfile: (
         name: String,
@@ -1696,6 +1702,7 @@ internal fun CreateProfileOverlay(
     val nameFocusRequester = remember { FocusRequester() }
     val settingsFocusRequester = remember { FocusRequester() }
     val avatarFocusRequester = remember { FocusRequester() }
+    val photoFocusRequester = remember { FocusRequester() }
     var leftPanelFocusRequester by remember { mutableStateOf(nameFocusRequester) }
 
     LaunchedEffect(Unit) {
@@ -1797,7 +1804,7 @@ internal fun CreateProfileOverlay(
                         name = profileName.ifEmpty { "?" },
                         colorHex = selectedColorHex,
                         size = ProfileSelectionSpacing.EditorPreviewAvatarSize,
-                        avatarImageUrl = selectedAvatar?.imageUrl
+                        avatarImageUrl = selectedAvatar?.imageUrl ?: pictureOf(selectedAvatarId)
                     )
 
                     Text(
@@ -1817,7 +1824,7 @@ internal fun CreateProfileOverlay(
                         value = profileName,
                         onValueChange = { if (it.length <= 20) profileName = it },
                         focusRequester = nameFocusRequester,
-                        rightFocusRequester = avatarFocusRequester.takeIf { avatarCatalog.isNotEmpty() },
+                        rightFocusRequester = photoFocusRequester,
                         onFocused = { leftPanelFocusRequester = nameFocusRequester }
                     )
 
@@ -1835,9 +1842,7 @@ internal fun CreateProfileOverlay(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(settingsFocusRequester)
-                            .focusProperties {
-                                if (avatarCatalog.isNotEmpty()) end = avatarFocusRequester
-                            }
+                            .focusProperties { end = photoFocusRequester }
                             .onFocusChanged {
                                 if (it.isFocused) leftPanelFocusRequester = settingsFocusRequester
                             },
@@ -1855,22 +1860,12 @@ internal fun CreateProfileOverlay(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
                 ) {
-                    Text(
-                        text = stringResource(R.string.profile_choose_avatar),
-                        modifier = Modifier.fillMaxWidth(),
-                        color = NuvioTheme.colors.TextSecondary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Text(
-                        text = stringResource(R.string.profile_custom_avatar_web_panel_note),
-                        modifier = Modifier.fillMaxWidth(),
-                        color = NuvioTheme.colors.TextTertiary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.Center
+                    ProfilePhotoButtons(
+                        selected = selectedAvatarId,
+                        keepPhoto = keepPhoto,
+                        onSelected = { selectedAvatarId = it },
+                        focusRequester = photoFocusRequester,
+                        leftFocusRequester = if (isCreating) nameFocusRequester else leftPanelFocusRequester
                     )
 
                     if (avatarCatalog.isNotEmpty()) {
@@ -1902,22 +1897,6 @@ internal fun CreateProfileOverlay(
                             fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center
                         )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(160.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .arcInset(RoundedCornerShape(18.dp), NuvioTheme.colors.BackgroundCard)
-                                .border(NuvioTheme.spacing.hairline, NuvioTheme.colors.Border, RoundedCornerShape(18.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.profile_choose_avatar),
-                                color = NuvioTheme.colors.TextTertiary,
-                                fontSize = 15.sp
-                            )
-                        }
                     }
                 }
             }
@@ -2021,6 +2000,7 @@ internal fun EditProfileOverlay(
     hasProfileBackgroundAccess: Boolean,
     isSaving: Boolean,
     avatarUrlResolver: (String?) -> String?,
+    keepPhoto: (ByteArray) -> String?,
     onDismiss: () -> Unit,
     ratingLimit: com.nuvio.tv.core.ratinglimit.RatingLimit?,
     ratingLimitOwner: String?,
@@ -2051,11 +2031,13 @@ internal fun EditProfileOverlay(
         selectedAvatar != null -> selectedAvatar.imageUrl
         !hasChangedAvatarSelection -> profile.avatarUrl?.takeIf { it.isNotBlank() }
             ?: avatarUrlResolver(profile.avatarId)
+        ProfilePhotos.isPhoto(selectedAvatarId) -> avatarUrlResolver(selectedAvatarId)
         else -> null
     }
     val nameFocusRequester = remember { FocusRequester() }
     val cancelFocusRequester = remember { FocusRequester() }
     val avatarFocusRequester = remember { FocusRequester() }
+    val photoFocusRequester = remember { FocusRequester() }
     var leftPanelFocusRequester by remember { mutableStateOf(nameFocusRequester) }
 
     LaunchedEffect(Unit) {
@@ -2178,7 +2160,7 @@ internal fun EditProfileOverlay(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    if (LocalProfileAvatars.isLocal(selectedAvatarId)) {
+                    if (LocalProfileAvatars.isLocal(selectedAvatarId) && !ProfilePhotos.isPhoto(selectedAvatarId)) {
                         Text(
                             text = stringResource(R.string.profile_local_avatar_note),
                             color = NuvioTheme.colors.TextTertiary,
@@ -2191,9 +2173,7 @@ internal fun EditProfileOverlay(
                         value = profileName,
                         onValueChange = { if (it.length <= 20) profileName = it },
                         focusRequester = nameFocusRequester,
-                        rightFocusRequester = avatarFocusRequester.takeIf {
-                            selectedEditorTab == ProfileEditorTab.Avatar && avatarCatalog.isNotEmpty()
-                        },
+                        rightFocusRequester = photoFocusRequester.takeIf { selectedEditorTab == ProfileEditorTab.Avatar },
                         onFocused = { leftPanelFocusRequester = nameFocusRequester }
                     )
 
@@ -2204,9 +2184,7 @@ internal fun EditProfileOverlay(
                             .fillMaxWidth()
                             .focusRequester(cancelFocusRequester)
                             .focusProperties {
-                                if (selectedEditorTab == ProfileEditorTab.Avatar && avatarCatalog.isNotEmpty()) {
-                                    end = avatarFocusRequester
-                                }
+                                if (selectedEditorTab == ProfileEditorTab.Avatar) end = photoFocusRequester
                             }
                             .onFocusChanged {
                                 if (it.isFocused) leftPanelFocusRequester = cancelFocusRequester
@@ -2233,22 +2211,12 @@ internal fun EditProfileOverlay(
 
                     when (selectedEditorTab) {
                         ProfileEditorTab.Avatar -> {
-                            Text(
-                                text = stringResource(R.string.profile_choose_avatar),
-                                modifier = Modifier.fillMaxWidth(),
-                                color = NuvioTheme.colors.TextTertiary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                textAlign = TextAlign.Center
-                            )
-
-                            Text(
-                                text = stringResource(R.string.profile_custom_avatar_web_panel_note),
-                                modifier = Modifier.fillMaxWidth(),
-                                color = NuvioTheme.colors.TextTertiary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                textAlign = TextAlign.Center
+                            ProfilePhotoButtons(
+                                selected = selectedAvatarId,
+                                keepPhoto = keepPhoto,
+                                onSelected = { selectedAvatarId = it },
+                                focusRequester = photoFocusRequester,
+                                leftFocusRequester = leftPanelFocusRequester
                             )
 
                             if (avatarCatalog.isNotEmpty()) {
@@ -2280,26 +2248,6 @@ internal fun EditProfileOverlay(
                                     fontWeight = FontWeight.Bold,
                                     textAlign = TextAlign.Center
                                 )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(160.dp)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .arcInset(RoundedCornerShape(18.dp), NuvioTheme.colors.BackgroundCard)
-                                        .border(
-                                            NuvioTheme.spacing.hairline,
-                                            NuvioTheme.colors.Border,
-                                            RoundedCornerShape(18.dp)
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.profile_choose_avatar),
-                                        color = NuvioTheme.colors.TextTertiary,
-                                        fontSize = 15.sp
-                                    )
-                                }
                             }
                         }
 
@@ -2904,7 +2852,7 @@ private fun ProfileNameField(
 }
 
 @Composable
-private fun OverlayButton(
+internal fun OverlayButton(
     text: String,
     isPrimary: Boolean,
     modifier: Modifier = Modifier,

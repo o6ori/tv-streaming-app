@@ -125,6 +125,10 @@ data class FolderDetailGridFocusState(
     val hasSavedFocus: Boolean = false
 )
 
+/** A row that got no answer: the cards that stood in for its titles go, so an empty row is left out. */
+private fun CatalogRow.withoutWaiting(): CatalogRow =
+    copy(isLoading = false, items = items.filterNot { it.id.startsWith("__placeholder_") })
+
 private const val TRAILER_PREVIEW_DEBOUNCE_MS = 180L
 
 @HiltViewModel
@@ -298,7 +302,8 @@ class FolderDetailViewModel @Inject constructor(
             val posterLabelsEnabled = layoutPreferenceDataStore.posterLabelsEnabled.first()
             val modernPosterLabelsEnabled = layoutPreferenceDataStore.modernPosterLabelsEnabled.first()
             val catalogAddonNameEnabled = layoutPreferenceDataStore.catalogAddonNameEnabled.first()
-            val catalogTypeSuffixEnabled = layoutPreferenceDataStore.catalogTypeSuffixEnabled.first()
+            val catalogTypeSuffixEnabled = layoutPreferenceDataStore.catalogTypeSuffixEnabled.first() &&
+                collectionId != com.nuvio.tv.core.catalog.ServiceCards.COLLECTION_ID
             val hideUnreleasedContent = layoutPreferenceDataStore.hideUnreleasedContent.first()
             val showFullReleaseDate = layoutPreferenceDataStore.showFullReleaseDate.first()
             val dimWatched = layoutPreferenceDataStore.watchedTitlesMode.first() != WatchedTitlesMode.SHOW
@@ -1127,7 +1132,7 @@ class FolderDetailViewModel @Inject constructor(
                                 tabs[tabIndex] = current.copy(
                                     isLoading = false,
                                     error = result.message,
-                                    catalogRow = current.catalogRow?.copy(isLoading = false)
+                                    catalogRow = current.catalogRow?.withoutWaiting()
                                 )
                             }
                             s.copy(tabs = tabs)

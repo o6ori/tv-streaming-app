@@ -15,7 +15,9 @@ import com.nuvio.tv.domain.model.CollectionFolder
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.model.TmdbCollectionFilters
+import com.nuvio.tv.domain.model.FolderViewMode
 import com.nuvio.tv.domain.model.TmdbCollectionMediaType
+import com.nuvio.tv.domain.model.TmdbCollectionSort
 import com.nuvio.tv.domain.model.TmdbCollectionSource
 import com.nuvio.tv.domain.model.TmdbCollectionSourceType
 import dagger.Binds
@@ -24,6 +26,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -60,7 +63,17 @@ internal fun servicesIn(offered: Set<Int>?): List<Pair<StreamingService, List<In
     if (ids.isEmpty()) null else service to ids
 }
 
-/** "Streaming services" on Home: a card each, opening what is popular there. It needs a TMDB key. */
+/** The rows of a service's page, in their order. */
+internal enum class ServiceRow(val title: Int, val media: TmdbCollectionMediaType, val sort: TmdbCollectionSort, val votes: Int? = null, val alreadyOut: Boolean = false) {
+    POPULAR_SHOWS(R.string.service_row_popular_shows, TmdbCollectionMediaType.TV, TmdbCollectionSort.POPULAR_DESC),
+    POPULAR_MOVIES(R.string.service_row_popular_movies, TmdbCollectionMediaType.MOVIE, TmdbCollectionSort.POPULAR_DESC),
+    NEW_SHOWS(R.string.service_row_new_shows, TmdbCollectionMediaType.TV, TmdbCollectionSort.FIRST_AIR_DATE_DESC, votes = 20, alreadyOut = true),
+    NEW_MOVIES(R.string.service_row_new_movies, TmdbCollectionMediaType.MOVIE, TmdbCollectionSort.RELEASE_DATE_DESC, votes = 20, alreadyOut = true),
+    TOP_SHOWS(R.string.service_row_top_shows, TmdbCollectionMediaType.TV, TmdbCollectionSort.VOTE_AVERAGE_DESC, votes = 300),
+    TOP_MOVIES(R.string.service_row_top_movies, TmdbCollectionMediaType.MOVIE, TmdbCollectionSort.VOTE_AVERAGE_DESC, votes = 300)
+}
+
+/** "Streaming services" on Home: a card each, opening a page of rows of what is there. It needs a TMDB key. */
 @Singleton
 class ServiceCards internal constructor(
     keys: Flow<String>,
@@ -69,9 +82,10 @@ class ServiceCards internal constructor(
     private val offered: suspend (key: String, region: String) -> Set<Int>?,
     languages: Flow<*> = flowOf(Unit),
     /** A scene of what is popular at each service; those saved from before first, then the fresh ones. */
-    private val scenes: (key: String, region: String, services: List<Pair<StreamingService, List<Int>>>) -> Flow<Map<StreamingService, String>> = { _, _, _ -> flowOf(emptyMap()) }
+    private val scenes: (key: String, region: String, services: List<Pair<StreamingService, List<Int>>>) -> Flow<Map<StreamingService, String>> = { _, _, _ -> flowOf(emptyMap()) },
+    private val today: () -> LocalDate = LocalDate::now
 ) : BuiltInCatalogProvider {
-    internal class Words(val title: String, val movies: String, val shows: String)
+    internal class Words(val title: String, val rows: Map<ServiceRow, String>)
 
     @Inject
     constructor(@ApplicationContext context: Context, tmdbApi: TmdbApi) : this(
@@ -79,7 +93,7 @@ class ServiceCards internal constructor(
         region = ::scoutRegion,
         words = {
             context.withAppLocale().run {
-                Words(getString(R.string.service_cards_title), getString(R.string.type_movies), getString(R.string.nav_shows))
+                Words(getString(R.string.service_cards_title), ServiceRow.entries.associateWith { getString(it.title) })
             }
         },
         offered = OfferedServices(context, tmdbApi)::invoke,
@@ -107,8 +121,13 @@ class ServiceCards internal constructor(
 
     override fun collectionForFolders(collectionId: String): Collection? {
         if (collectionId != COLLECTION_ID) return null
-        return last ?: collection(servicesIn(null), region().ifBlank { "US" }, words())
+        // "Already out" is as of now, and the row on Home may be from days ago.
+        return last?.let { row -> row.copy(folders = row.folders.map(::asOfToday)) } ?: collection(servicesIn(null), region().ifBlank { "US" }, words())
     }
+
+    private fun asOfToday(folder: CollectionFolder) = folder.copy(sources = folder.sources.map { source ->
+        if (source is TmdbCollectionSource && source.filters.releaseDateLte != null) source.copy(filters = source.filters.copy(releaseDateLte = today().toString())) else source
+    })
 
     override val defaultFirstRank: Int get() = 6
     override val defaultFirstKeys: List<String> = listOf(HOME_KEY)
@@ -121,25 +140,30 @@ class ServiceCards internal constructor(
         id = COLLECTION_ID,
         title = words.title,
         showAllTab = false,
+        viewMode = FolderViewMode.FOLLOW_LAYOUT,
         folders = services.map { (service, ids) ->
-            fun source(type: TmdbCollectionMediaType, title: String) = TmdbCollectionSource(
-                sourceType = TmdbCollectionSourceType.DISCOVER,
-                title = title,
-                mediaType = type,
-                filters = TmdbCollectionFilters(watchRegion = region, withWatchProviders = ids.joinToString("|"))
-            )
             CollectionFolder(
                 id = service.name.lowercase(),
                 title = service.shownName,
                 coverImageUrl = ServiceCardArt.card(service.shownName, service.colour, scenes[service]),
                 heroBackdropUrl = ServiceCardArt.wide(service.colour, scenes[service]),
                 tileShape = PosterShape.POSTER,
-                sources = listOf(
-                    source(TmdbCollectionMediaType.TV, words.shows),
-                    source(TmdbCollectionMediaType.MOVIE, words.movies)
-                )
+                sources = ServiceRow.entries.map { row -> source(row, ids, region, words) }
             )
         }
+    )
+
+    private fun source(row: ServiceRow, ids: List<Int>, region: String, words: Words) = TmdbCollectionSource(
+        sourceType = TmdbCollectionSourceType.DISCOVER,
+        title = words.rows.getValue(row),
+        mediaType = row.media,
+        sortBy = row.sort.value,
+        filters = TmdbCollectionFilters(
+            watchRegion = region,
+            withWatchProviders = ids.joinToString("|"),
+            voteCountGte = row.votes,
+            releaseDateLte = if (row.alreadyOut) today().toString() else null
+        )
     )
 
     override fun handles(baseUrl: String?): Boolean = false

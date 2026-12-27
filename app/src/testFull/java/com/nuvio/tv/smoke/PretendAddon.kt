@@ -68,7 +68,19 @@ internal class PretendAddon(
             stream("1080p", "Film.1080p.BluRay.x264.DTS.mkv", 8_100_000_000)))))
         path.startsWith("/video/") -> video(path.removePrefix("/video/"))
         path.startsWith("/art/") -> picture(path)
+        path.startsWith("/3/discover/") -> json(discovered(path))
         else -> MockResponse().setResponseCode(404)
+    }
+
+    /** What a streaming service has, as TMDB says it. No new shows, so that row has nothing to show. */
+    private fun discovered(path: String): JSONObject {
+        val show = "/tv" in path
+        val found = if (show && "first_air_date.desc" in path) emptyList() else if ("popularity" in path) titles else titles.reversed()
+        return JSONObject().put("page", 1).put("total_pages", 1).put("results", JSONArray(found.mapIndexed { index, title ->
+            JSONObject().put("id", index + if (show) 500 else 100).put(if (show) "name" else "title", title.name).put("overview", title.about)
+                .put(if (show) "first_air_date" else "release_date", "${title.year}-05-01").put("vote_average", 7.4)
+                .put("poster_path", "/p.jpg").put("backdrop_path", "/b.jpg")
+        }))
     }
 
     private fun manifest(): JSONObject = if (starter) starterManifest() else JSONObject()

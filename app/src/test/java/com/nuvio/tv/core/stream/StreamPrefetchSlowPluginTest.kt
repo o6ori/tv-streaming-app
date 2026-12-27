@@ -113,6 +113,24 @@ class StreamPrefetchSlowPluginTest {
         assertEquals(listOf(addon, plugin), (last as NetworkResult.Success).data)
     }
 
+    @Test fun `Play during the search sees each answer although other add-ons are still searching`() = runBlocking {
+        val slow = CompletableDeferred<Unit>()
+        val repo = object : Repository() {
+            override fun getStreamsForPrefetch(type: String, videoId: String, season: Int?, episode: Int?) = flow {
+                emit(NetworkResult.Success(listOf(addon)))
+                slow.await()
+                emit(NetworkResult.Success(listOf(addon, plugin)))
+            }.flowOn(Dispatchers.IO)
+        }
+        StreamPrefetchCache.prefetch(repo, "movie", "arriving", null, null, "details_hero")
+        val shown = StreamPrefetchCache.streamsFor(repo, "movie", "arriving", null, null)
+        val first = withTimeout(3_000) { shown.first { it is NetworkResult.Success } }
+        assertEquals(listOf(addon), (first as NetworkResult.Success).data)
+        val all = async { shown.toList() }
+        slow.complete(Unit)
+        assertEquals(listOf(addon, plugin), (withTimeout(3_000) { all.await() }.last() as NetworkResult.Success).data)
+    }
+
     @Test fun `Play asks Usenet once the add-ons are out, not after the slow plugin`() = runBlocking {
         val usenet = AddonStreams("Usenet", null, listOf(stream("Usenet")))
         val searches = AtomicInteger()

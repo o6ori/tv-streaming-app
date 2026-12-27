@@ -6,7 +6,6 @@ import com.nuvio.tv.core.util.StartupLatencyTrace
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.nuvio.tv.core.party.PartyAvatars
 import com.nuvio.tv.core.profile.LocalProfileAvatars
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.sync.ProfileServersCopier
@@ -175,9 +174,11 @@ class ProfileSelectionViewModel @Inject constructor(
 
     fun getAvatarImageUrl(avatarId: String?): String? {
         if (avatarId == null) return null
-        if (LocalProfileAvatars.isLocal(avatarId)) return PartyAvatars.imageUri(avatarId)
+        if (LocalProfileAvatars.isLocal(avatarId)) return localAvatars.picture(avatarId)
         return avatarRepository.getAvatarImageUrl(avatarId, _avatarCatalog.value)
     }
+
+    fun keepPhoto(bytes: ByteArray): String? = localAvatars.keepPhoto(bytes)
 
     fun loadProfileBackground(id: String) {
         if (hasProfileBackgroundAccess.value) profileBackgroundRepository.loadSelectedAndPreload(id)

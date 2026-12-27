@@ -21,6 +21,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -89,7 +90,7 @@ class AskAccessViewModel @Inject constructor(
 }
 
 @Composable
-fun AskSearchLine(query: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AskSearchLine(query: String, onClick: () -> Unit, modifier: Modifier = Modifier, inset: Dp = NuvioTheme.spacing.xxxl) {
     var focused by remember { mutableStateOf(false) }
     val v2 = LocalV2Appearance.current != null
     val shape = RoundedCornerShape(if (v2) NuvioTheme.radii.md else 999.dp)
@@ -101,7 +102,7 @@ fun AskSearchLine(query: String, onClick: () -> Unit, modifier: Modifier = Modif
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = NuvioTheme.spacing.xxxl)
+            .padding(horizontal = inset)
             .onFocusChanged { focused = it.isFocused }
             .then(if (v2 && !pill) Modifier.nuvioV2Focus(focused, shape) else Modifier)
             .then(with(ObsidianGlass) { Modifier.originalCutRing(shape, { focused }, cutRing) }),

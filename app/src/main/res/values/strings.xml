@@ -4967,4 +4967,29 @@
     <string name="sign_out_and_clear">Sign out and clear this TV</string>
     <string name="account_what_syncs">Profiles, your list, watch history and settings are the same on all your TVs. Keys, links and profile PINs stay on each TV.</string>
     <string name="account_manage_on_phone">To disconnect a TV, download your data or delete the account, open %1$s on your phone.</string>
+
+    <!-- Own profile pictures and the search page -->
+    <string name="phone_page_lost">The TV can\'t be reached. Check that it still shows this page and that the phone is on the same Wi-Fi.</string>
+    <string name="profile_photo_title">Your own picture</string>
+    <string name="profile_photo_phone">Choose a photo on your phone</string>
+    <string name="profile_photo_remove">Remove picture</string>
+    <string name="profile_photo_stays">The picture stays on this TV.</string>
+    <string name="profile_photo_web_pick">Choose a photo</string>
+    <string name="profile_photo_web_other">Choose another photo</string>
+    <string name="profile_photo_web_zoom">Move the photo with your finger, and zoom here</string>
+    <string name="profile_photo_web_send">Send to the TV</string>
+    <string name="profile_photo_web_sent">Sent. Press Save on the TV to keep it.</string>
+    <string name="profile_photo_web_bad">This photo can\'t be used. Try another one.</string>
+    <string name="search_keys_space">Space</string>
+    <string name="search_keys_delete">Delete</string>
+    <string name="search_explore_title">Explore</string>
+    <string name="search_from_phone">Type on your phone</string>
+    <string name="search_phone_field">What are you looking for?</string>
+    <string name="search_phone_clear">Clear</string>
+    <string name="service_row_popular_shows">Popular shows</string>
+    <string name="service_row_popular_movies">Popular movies</string>
+    <string name="service_row_new_shows">New shows</string>
+    <string name="service_row_new_movies">New movies</string>
+    <string name="service_row_top_shows">Top rated shows</string>
+    <string name="service_row_top_movies">Top rated movies</string>
 </resources>

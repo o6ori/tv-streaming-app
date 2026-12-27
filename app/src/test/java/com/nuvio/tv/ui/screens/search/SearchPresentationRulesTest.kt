@@ -1,7 +1,6 @@
 package com.nuvio.tv.ui.screens.search
 
 import com.nuvio.tv.domain.model.ContentType
-import com.nuvio.tv.domain.model.DiscoverLocation
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.core.ratinglimit.ratedItemsOnly
@@ -29,38 +28,9 @@ class SearchPresentationRulesTest {
     )
 
     @Test
-    fun `one character remains in discover without becoming a submitted search`() {
+    fun `a search starts at two letters`() {
         assertEquals("", submittedSearchQuery("a"))
-        assertTrue(
-            shouldShowDiscoverInSearch(
-                discoverLocation = DiscoverLocation.IN_SEARCH,
-                query = "a",
-                submittedQuery = ""
-            )
-        )
-    }
-
-    @Test
-    fun `minimum query leaves discover while live search is pending`() {
         assertEquals("ab", submittedSearchQuery(" ab "))
-        assertFalse(
-            shouldShowDiscoverInSearch(
-                discoverLocation = DiscoverLocation.IN_SEARCH,
-                query = "ab",
-                submittedQuery = ""
-            )
-        )
-    }
-
-    @Test
-    fun `discover location off never enters discover mode`() {
-        assertFalse(
-            shouldShowDiscoverInSearch(
-                discoverLocation = DiscoverLocation.OFF,
-                query = "",
-                submittedQuery = ""
-            )
-        )
     }
 
     @Test

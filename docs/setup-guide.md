@@ -24,6 +24,8 @@ If Amazon says that the installation is blocked, please don't try to get around 
 
 From version 1.0.14 on, Curtain first asks you to sign in. Scan the code on the TV with your phone's camera, make an account with your email address and a password, and press Connect for your TV. The account keeps your profiles, your list, where you stopped and your settings the same on every TV you sign in on. Your keys, links and profile PINs stay on each TV.
 
+Want your own picture on your profile? Open the profile at the top left, choose Manage profiles, then your profile and Edit, and choose "Choose a photo on your phone". The picture stays on that TV.
+
 Curtain sends no emails, so a forgotten password can't be reset. Use an email address of your own and keep the password somewhere safe. [What the account holds](https://o6ori.github.io/tv-streaming-app/privacy.html).
 
 ## First start

@@ -74,4 +74,16 @@ class AutoPlaySelectionRulesTest {
         )
         assertTrue(PrefetchedSelectionGate.resolve(prefetched, snapshot, streams) { it.url.orEmpty() } is SelectionOutcome.Hit)
     }
+
+    @Test
+    fun `before the wait is over only a great source is picked, and never when a release is being continued`() {
+        val best = inputs.copy(mode = StreamAutoPlayMode.QUALITY_RANK)
+        val streams = filmList()
+        val pick = AutoPlaySelection.selectGreat(streams, best, null, runtimeMs = null, rules = styled)
+        assertEquals(AutoPlaySelection.select(streams, best, null, rules = styled, runtimeMs = null), pick)
+        assertTrue(pick != null)
+        assertEquals(null, AutoPlaySelection.selectGreat(streams.takeLast(1), best, null, runtimeMs = null, rules = styled))
+        assertEquals(null, AutoPlaySelection.selectGreat(streams, inputs, null, runtimeMs = null, rules = styled))
+        assertEquals(null, AutoPlaySelection.selectGreat(streams, best.copy(preferredBingeGroup = "x"), null, runtimeMs = null, rules = styled))
+    }
 }

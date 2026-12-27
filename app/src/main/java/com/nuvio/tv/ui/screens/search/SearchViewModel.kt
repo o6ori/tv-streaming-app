@@ -15,6 +15,8 @@ import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.CatalogDescriptor
 import com.nuvio.tv.domain.model.CatalogRow
+import com.nuvio.tv.domain.model.requiredExtraDefaults
+import com.nuvio.tv.ui.screens.home.collectHomeCatalogsToLoad
 import com.nuvio.tv.domain.model.DiscoverLocation
 import com.nuvio.tv.domain.model.catalogRowStableKey
 import com.nuvio.tv.domain.model.mergeCatalogPage
@@ -76,11 +78,14 @@ class SearchViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(SearchUiState())
     val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
 
-    /** Saved focus state for restoring scroll/focus position after returning from details. */
-    var savedFocusRowKey: String? = null
-    var savedFocusItemIndex: Int = -1
-    var savedRowScrollPositions: Map<String, Pair<Int, Int>> = emptyMap()
-    var hasSavedSearchFocus: Boolean = false
+    /** The poster a title was opened from, so coming back lands on it. */
+    var openedPosterKey: String? = null
+
+    private val _explore = MutableStateFlow<List<SearchPoster>?>(null)
+    /** Titles of Home's lists, mixed, for while nothing is typed; null until the first have come. */
+    val explore: StateFlow<List<SearchPoster>?> = _explore.asStateFlow()
+    private var exploreJob: Job? = null
+    private var exploreFrom: Any? = null
 
     private val _watchedMovieIds = MutableStateFlow<Set<String>>(emptySet())
     val watchedMovieIds: StateFlow<Set<String>> = _watchedMovieIds.asStateFlow()
@@ -173,9 +178,18 @@ class SearchViewModel @Inject constructor(
         /** Rows from the previous query are only marked once they have been out of date this long, so quick answers do not flicker. */
         const val UPDATING_LABEL_DELAY_MS = 600L
 
+        const val EXPLORE_LISTS = 10
+        const val EXPLORE_POSTERS = 200
+        const val EXPLORE_FIRST_MS = 2_500L
+        const val EXPLORE_KEPT_MS = 60L * 60 * 1000
+
+        /** The first lists of Home, films and shows in turn when it has both. */
+        fun exploreLists(all: List<Pair<Addon, CatalogDescriptor>>): List<Pair<Addon, CatalogDescriptor>> {
+            val (films, others) = all.partition { (_, catalog) -> catalog.apiType == "movie" }
+            return (0 until maxOf(films.size, others.size)).flatMap { listOfNotNull(films.getOrNull(it), others.getOrNull(it)) }.take(EXPLORE_LISTS)
+        }
+
         const val MAX_SUGGESTIONS = 8
-        /** Splits titles and queries into words. */
-        private val WORD_SEPARATOR = Regex("[^\\p{L}\\p{N}]+")
         const val MAX_RECENT_SEARCHES = 8
     }
 
@@ -374,26 +388,6 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    /** Match rank for [title], lower being better, or null when it does not match [queryLower]. */
-    private fun suggestionRank(title: String, queryLower: String): Int? {
-        val titleLower = title.lowercase()
-        if (titleLower == queryLower) return 0
-        if (titleLower.startsWith(queryLower)) return 1
-        if (titleLower.contains(queryLower)) return 2
-
-        // Allow multi-word matches such as "wolf wall" -> "The Wolf of Wall Street".
-        // Each query word must consume a different title word.
-        val queryWords = queryLower.split(WORD_SEPARATOR).filter { it.isNotEmpty() }
-        if (queryWords.size < 2) return null
-        val unmatchedTitleWords = titleLower.split(WORD_SEPARATOR).filterTo(mutableListOf()) { it.isNotEmpty() }
-        val everyWordMatches = queryWords.all { word ->
-            val index = unmatchedTitleWords.indexOfFirst { it.startsWith(word) }
-            if (index >= 0) unmatchedTitleWords.removeAt(index)
-            index >= 0
-        }
-        return if (everyWordMatches) 3 else null
-    }
-
     /**
      * The strip contents for [names], best match first, capped at [MAX_SUGGESTIONS].
      *
@@ -403,7 +397,7 @@ class SearchViewModel @Inject constructor(
      */
     private fun rankedSuggestions(names: Collection<String>, queryLower: String): List<String> =
         names
-            .mapNotNull { name -> suggestionRank(name, queryLower)?.let { name to it } }
+            .mapNotNull { name -> titleMatchRank(name, queryLower)?.let { name to it } }
             .sortedBy { it.second }
             .map { it.first }
             .take(MAX_SUGGESTIONS)
@@ -595,7 +589,6 @@ class SearchViewModel @Inject constructor(
                     catalogRows = emptyList()
                 )
             }
-            ensureDiscoverLoaded()
             return
         }
 
@@ -1153,6 +1146,46 @@ class SearchViewModel @Inject constructor(
         if (firstReal < 0) return null
         val ready = searchSettled || focusGraceElapsed || catalogOrder.take(firstReal).all { it in answeredKeys }
         return if (ready) catalogOrder[firstReal] else null
+    }
+
+    /** Asks Home's lists for their first titles, unless what is shown came from the same lists a while ago. They mostly come from the cache. */
+    fun loadExplore() {
+        if (exploreJob?.isActive == true) return
+        exploreJob = viewModelScope.launch {
+            val own = addonRepository.getInstalledAddons().first().enabledAddons()
+            val limited = isRatingLimited()
+            val addons = (if (limited) own.withRatedCatalogsOnly() else own) + serverCatalog.addons.first()
+            val off = layoutPreferenceDataStore.disabledHomeCatalogKeys.first().toSet()
+            val lists = exploreLists(collectHomeCatalogsToLoad(addons, off, emptySet()).first)
+            val from = Triple(lists.map { (addon, catalog) -> Triple(addon.baseUrl, catalog.apiType, catalog.id) }, limited, System.currentTimeMillis() / EXPLORE_KEPT_MS)
+            if (from == exploreFrom && !_explore.value.isNullOrEmpty()) return@launch
+            val answers = java.util.concurrent.ConcurrentHashMap<Int, CatalogRow>()
+            fun mixed() = mixedPosters(lists.indices.mapNotNull(answers::get)).take(EXPLORE_POSTERS)
+            val asking = lists.mapIndexed { place, (addon, catalog) ->
+                launch {
+                    catalogRepository.getCatalog(
+                        addonBaseUrl = addon.baseUrl,
+                        addonId = addon.id,
+                        addonName = addon.displayName,
+                        catalogId = catalog.id,
+                        catalogName = catalog.name,
+                        type = catalog.apiType,
+                        skip = 0,
+                        skipStep = catalog.skipStep(),
+                        extraArgs = catalog.requiredExtraDefaults(),
+                        supportsSkip = catalog.supportsExtra("skip"),
+                        posterScreen = com.nuvio.tv.core.poster.CustomPosterScreen.SEARCH
+                    ).collect { answer -> if (answer is NetworkResult.Success) answers[place] = withinRatingLimit(answer.data) }
+                }
+            }
+            // What is there is shown soon; a slow list's titles follow after it instead of moving everything.
+            withTimeoutOrNull(EXPLORE_FIRST_MS) { asking.joinAll() }
+            val first = mixed()
+            if (first.isNotEmpty()) _explore.value = first
+            asking.joinAll()
+            _explore.value = inShownOrder(first, mixed())
+            exploreFrom = from
+        }
     }
 
     private suspend fun isRatingLimited(): Boolean {

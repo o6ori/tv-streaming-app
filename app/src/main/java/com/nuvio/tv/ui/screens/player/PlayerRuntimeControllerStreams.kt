@@ -2602,6 +2602,38 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 }
             }
 
+            // A great source, while other add-ons are still searching; the release being watched goes first.
+            fun tryGreatInner(data: List<AddonStreams>): Stream? {
+                if (shouldAutoSelectInManualMode || sameSourceOnly || serverFirstNames.isNotEmpty()) return null
+                if (!PlayerSettings.isBoundedTimeout(playerSettings.streamAutoPlayTimeoutSeconds)) return null
+                val followsRelease = playerSettings.streamAutoPlayPreferBingeGroupForNextEpisode && currentStreamBingeGroup != null
+                if (followsRelease && !currentSource.hasResponded(data)) return null
+                val ordered = StreamAutoPlaySelector.orderAddonStreams(
+                    data.withoutAddonsWhenContinuingPlugin(currentStreamBingeGroup),
+                    sourceOrder,
+                    preferredServerNames
+                )
+                return AutoPlaySelection.selectGreat(
+                    streams = ordered.flattenInSearchOrder(),
+                    inputs = AutoPlaySelection.Inputs(
+                        mode = effectiveMode,
+                        regexPattern = effectiveRegex,
+                        source = effectiveSource,
+                        installedAddonNames = installedAddonOrder.toSet(),
+                        selectedAddons = effectiveSelectedAddons,
+                        selectedPlugins = effectiveSelectedPlugins,
+                        preferredBingeGroup = null,
+                        listSort = playerSettings.streamListSort
+                    ),
+                    debridStreamPreferences = debridStreamPreferences,
+                    runtimeMs = rankingRuntimeMs(nextVideo),
+                    rules = compiledRules,
+                    originalLanguage = contentLanguage,
+                    anime = animeTitle(),
+                    airingSeason = airingSeason(nextVideo.season)
+                )
+            }
+
             // The same release in any group, once the group search has had its chance.
             fun tryFilenameOnlyInner(data: List<AddonStreams>): Stream? {
                 val nextFilename = nextEpisodeFilename() ?: return null
@@ -2647,6 +2679,14 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                 return result
             }
 
+            suspend fun tryGreat(data: List<AddonStreams>): Stream? {
+                val rankT0 = android.os.SystemClock.elapsedRealtime()
+                val result = withContext(Dispatchers.Default) { tryGreatInner(data) }
+                selectionRankMs += android.os.SystemClock.elapsedRealtime() - rankT0
+                selectionRankCalls++
+                return result
+            }
+
             fun recordSelection(candidate: Stream) {
                 if (autoSelectTriggered) return
                 autoSelectTriggered = true
@@ -2655,6 +2695,7 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
             }
 
             val timeoutSeconds = playerSettings.streamAutoPlayTimeoutSeconds
+            var greatWait: Job? = null
 
             val continuingPlugin = scraperIdFromPluginBingeGroup(currentStreamBingeGroup) != null
             val innerJob = launch {
@@ -2691,6 +2732,12 @@ internal fun PlayerRuntimeController.playNextEpisode(userInitiated: Boolean = fa
                                     else -> null
                                 }
                                 if (candidate != null) recordSelection(candidate)
+                                else if (greatWait == null && tryGreat(result.data) != null) greatWait = launch {
+                                    delay(com.nuvio.tv.core.streamrules.StreamChoice.GREAT_GRACE_MS)
+                                    // By name first, as at the end of the wait: the same release in another group.
+                                    val latest = lastSuccessData ?: return@launch
+                                    if (!autoSelectTriggered) (tryFilenameOnly(latest) ?: tryGreat(latest))?.let { recordSelection(it) }
+                                }
                             }
                         }
                         is NetworkResult.Error -> lastError = result

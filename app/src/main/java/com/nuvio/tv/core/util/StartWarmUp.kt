@@ -9,6 +9,7 @@ import com.nuvio.tv.core.debrid.ThumbnailCopyDebrid
 import com.nuvio.tv.core.health.AddonHealthStore
 import com.nuvio.tv.core.player.FrameRateUtils
 import com.nuvio.tv.core.player.SubtitleFileCache
+import com.nuvio.tv.core.player.TrailerPlayerPool
 import com.nuvio.tv.core.stream.PrefetchSelectionSupplier
 import com.nuvio.tv.core.streamrules.DeviceFactsSource
 import com.nuvio.tv.core.streamrules.StreamRulesSource
@@ -123,6 +124,7 @@ object StartWarmUp {
         fun thumbnailCopies(): ThumbnailCopyDebrid
         fun streamRules(): StreamRulesSource
         fun profileLocks(): ProfileLockStateDataStore
+        fun trailerPlayers(): TrailerPlayerPool
     }
 
     fun start(app: Context) {
@@ -130,6 +132,7 @@ object StartWarmUp {
             { Class.forName(MainActivity::class.java.name, true, app.classLoader) },
             { FrameRateUtils.initFrameRateCachePersistence(app) },
         )
+        beside("checks", *checked(app, CHECKED_AT_START))
         beside("network", *networkParts(app))
         beside("stores", *storeParts(app))
         beside("sync", *syncParts(app))
@@ -168,6 +171,27 @@ object StartWarmUp {
     }
 
     private val nextPagesStarted = AtomicBoolean()
+
+    /**
+     * Classes that mention something newer than Android 9 can't be checked when the app is installed. Android then checks
+     * them at first use, up to 50 ms each on a small stick, and whoever asks first waits. They hold no state of their own.
+     * Named by the class itself, not in quotes: the released app has other names.
+     */
+    private val CHECKED_AT_START get() = listOf(
+        com.nuvio.tv.data.repository.ArcHeartbeat::class.java,
+        com.nuvio.tv.data.repository.ArcDeadProcessLog::class.java,
+        androidx.compose.ui.graphics.BlendModeColorFilter::class.java,
+        com.nuvio.tv.core.report.PlaybackRecorder::class.java,
+        com.nuvio.tv.ui.v2.components.ObsidianLive::class.java,
+        com.nuvio.tv.ui.v2.components.LiquidLens::class.java,
+    )
+    private val CHECKED_BEFORE_A_TITLE get() = listOf(
+        com.nuvio.tv.ui.screens.player.AudioCapabilityReport::class.java,
+        com.nuvio.tv.ui.screens.player.AudioOutputRouteDetector::class.java,
+    )
+
+    internal fun checked(app: Context, classes: List<Class<*>>): Array<() -> Any?> =
+        classes.map { type -> { Class.forName(type.name, true, app.classLoader) } }.toTypedArray()
 
     internal fun nextPageParts(app: Context): Array<() -> Any?> {
         val next = EntryPointAccessors.fromApplication(app, NextParts::class.java)
@@ -208,8 +232,10 @@ object StartWarmUp {
             next::thumbnailCopies,
             next::streamRules,
             next::profileLocks,
+            *checked(app, CHECKED_BEFORE_A_TITLE),
             { countryToLanguageCode("japan") },
             { ShuffleSurface.entries },
+            { next.trailerPlayers().warmUp() },
         )
     }
 

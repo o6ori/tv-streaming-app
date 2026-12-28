@@ -724,13 +724,13 @@ internal fun extractYearOrRange(releaseInfo: String?): String? {
 private var cachedDateFormatLocale: java.util.Locale? = null
 @Volatile
 private var cachedDateFormatPattern: String? = null
-private const val FORMATTED_RELEASE_DATE_CACHE_SIZE = 256
-private val formattedReleaseDateCache = object : LinkedHashMap<String, String>(
+private const val FORMATTED_RELEASE_DATE_CACHE_SIZE = 1_024
+private val formattedReleaseDateCache = object : LinkedHashMap<Triple<String, java.util.Locale, java.time.ZoneId>, String>(
     FORMATTED_RELEASE_DATE_CACHE_SIZE,
     0.75f,
     true
 ) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Triple<String, java.util.Locale, java.time.ZoneId>, String>?): Boolean {
         return size > FORMATTED_RELEASE_DATE_CACHE_SIZE
     }
 }
@@ -741,7 +741,7 @@ internal fun extractYearText(type: ContentType, releaseInfo: String?, released: 
         if (rawReleased != null) {
             val locale = java.util.Locale.getDefault()
             val zoneId = java.time.ZoneId.systemDefault()
-            val cacheKey = "$rawReleased|${locale.toLanguageTag()}|${zoneId.id}"
+            val cacheKey = Triple(rawReleased, locale, zoneId)
             synchronized(formattedReleaseDateCache) {
                 formattedReleaseDateCache[cacheKey]
             }?.let { return it }

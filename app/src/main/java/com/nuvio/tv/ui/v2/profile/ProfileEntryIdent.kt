@@ -89,6 +89,9 @@ object EntryIdentPolicy {
     const val FirstFrameLimitMs = MinimumCycleMs
     /** A still mark that stands in late is held this long at least, so it never only flashes up. */
     const val FallbackHoldMs = 1_500L
+    /** On a box that never plays the entrance the mark only covers loading: it goes as soon as Home stands behind it. */
+    const val StillHoldMs = 500L
+    const val StillExitMs = 400L
     /** Art that is ready at the limit is one vsync from its first frame, so it gets a little longer. */
     const val ReadyGraceMs = 250L
     const val FirstFrameRecheckMs = 50L
@@ -106,8 +109,8 @@ object EntryIdentPolicy {
     }
 
     /** How long the ident holds once it shows something, counted from then; [begunAtMs] is from the ident appearing. */
-    fun holdMs(begunAtMs: Long, fallback: Boolean): Long =
-        if (fallback) max(FallbackHoldMs, MinimumCycleMs - begunAtMs) else MinimumCycleMs
+    fun holdMs(begunAtMs: Long, fallback: Boolean, neverPlays: Boolean = false): Long =
+        if (neverPlays) StillHoldMs else if (fallback) max(FallbackHoldMs, MinimumCycleMs - begunAtMs) else MinimumCycleMs
 
     /** How much longer to hold for a picture [behindMs] behind because it waited for its sound; never past that wait. */
     fun soundWaitMs(behindMs: Long): Long = behindMs.coerceIn(0L, SoundWaitCapMs)
@@ -174,9 +177,9 @@ internal suspend fun <T : Any> openingOnceSettled(
 ): T? = if (withTimeoutOrNull(capMs) { settled.first { it } } == true) themed() else null
 
 /** Fades the still mark out on the frame clock; the animator duration scale can shorten the fade but never stretch it. */
-internal suspend fun fadeOutOnFrameClock(onOpacity: (Float) -> Unit) {
+internal suspend fun fadeOutOnFrameClock(fullMs: Long = EntryIdentPolicy.ExitMs, onOpacity: (Float) -> Unit) {
     val scale = (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f).coerceIn(0f, 1f)
-    val durationMs = (EntryIdentPolicy.ExitMs * scale).toLong()
+    val durationMs = (fullMs * scale).toLong()
     val startedAtMs = withFrameMillis { it }
     while (true) {
         val opacity = EntryIdentPolicy.exitOpacity(withFrameMillis { it } - startedAtMs, durationMs)
@@ -366,7 +369,7 @@ fun ProfileEntryIdent(
         if (!begun) return@LaunchedEffect
         startPicture?.end()
         state.markShown()
-        delay(EntryIdentPolicy.holdMs(sinceShown(), fallback = failed))
+        delay(EntryIdentPolicy.holdMs(sinceShown(), fallback = failed, neverPlays = smallDevice))
         // A picture that waited for its sound is that much behind the clock here; the exit waits for it too.
         if (!failed) surface?.let { delay(EntryIdentPolicy.soundWaitMs(it.behindMs)) }
         minimumComplete = true
@@ -408,7 +411,7 @@ fun ProfileEntryIdent(
         } else {
             view?.exit(0L) {}
             withFrameNanos { }
-            fadeOutOnFrameClock { opacity = it }
+            fadeOutOnFrameClock(if (smallDevice) EntryIdentPolicy.StillExitMs else EntryIdentPolicy.ExitMs) { opacity = it }
         }
         IntroRun.ended()
         StartupLatencyTrace.cold("intro_finished", "${if (started && !failed) "animated" else "still"} ident=+${sinceShown()} ms")

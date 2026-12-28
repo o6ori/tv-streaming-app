@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -103,10 +104,12 @@ fun V2TopNavigation(
     var navFocused by remember { mutableStateOf(false) }
     // The page just picked in the menu, until it has taken focus.
     var opening by remember { mutableStateOf<String?>(null) }
-    val focusMenu = {
-        topMenuEntryRoute(routes, selectedRoute)?.let { routeFocus[it] }?.requestFocus()
-        Unit
-    }
+    // A title covers the menu and belongs to none of its items. The menu stays as it was: marking nothing for that long would
+    // build its items again at the very moment the title opens, and once more when it closes.
+    val marked = remember { arrayOf(selectedRoute) }
+    if (visible) marked[0] = selectedRoute
+    val entry by rememberUpdatedState(topMenuEntryRoute(routes, selectedRoute)?.let { routeFocus[it] })
+    val focusMenu: () -> Unit = remember { { entry?.requestFocus() } }
     // The same two for as long as the menu lives, so that a new page changes the two items it concerns and not all of them.
     val navigate by rememberUpdatedState(onNavigate)
     val switchProfile by rememberUpdatedState(onSwitchProfile)
@@ -152,65 +155,82 @@ fun V2TopNavigation(
         if (visible) wasShown[0] = true
         val focusManager = LocalFocusManager.current
         LaunchedEffect(visible) { if (!visible && navFocused) focusManager.clearFocus(force = true) }
-        if (wasShown[0]) {
-            Box(Modifier
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-                    layout(placeable.width, placeable.height) { if (visible) placeable.place(0, 0) }
-                }
-                .fillMaxWidth().padding(horizontal = 36.dp, vertical = 10.dp)
-                .onFocusChanged { navFocused = it.hasFocus }
-                // Up lands on the open page's item, not on whichever one is right above. Set here and not as the page's
-                // exit, which the page's own focus memory replaces.
-                .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Up) focusMenu() } }
-                .focusGroup()) {
-                if (profile != null) {
-                    TopMenuButton(
-                        selected = false, contentFocus = contentFocus, onClick = openProfiles,
-                        modifier = Modifier.align(Alignment.CenterStart),
-                        padding = PaddingValues(start = 4.dp, top = 4.dp, end = 6.dp, bottom = 4.dp)
-                    ) {
-                        NuvioAvatar(profile, 28.dp, description = profile.name)
-                        Icon(Icons.Default.ArrowDropDown, null, Modifier.size(20.dp))
-                    }
-                }
-                Row(Modifier.align(Alignment.Center).height(TopMenuHeight),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    menu.search?.let { item ->
-                        TopMenuButton(
-                            selected = item.route == selectedRoute,
-                            contentFocus = contentFocus,
-                            onClick = { open(item.route) },
-                            modifier = Modifier.focusRequester(routeFocus.getValue(item.route)),
-                            padding = PaddingValues(8.dp)
-                        ) { TopMenuIcon(item, item.label, 22.dp) }
-                    }
-                    menu.words.forEach { item ->
-                        TopMenuButton(
-                            selected = item.route == selectedRoute,
-                            contentFocus = contentFocus,
-                            onClick = { open(item.route) },
-                            modifier = Modifier.focusRequester(routeFocus.getValue(item.route))
-                        ) { Text(item.label, style = NuvioTheme.textStyles.nav, maxLines = 1) }
-                    }
-                }
-                Row(Modifier.align(Alignment.CenterEnd).height(TopMenuHeight),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    com.nuvio.tv.ui.components.PrivateViewingMark(Modifier.padding(end = 4.dp))
-                    menu.settings?.let { item ->
-                        TopMenuButton(
-                            selected = item.route == selectedRoute,
-                            contentFocus = contentFocus,
-                            onClick = { open(item.route) },
-                            modifier = Modifier.focusRequester(routeFocus.getValue(item.route)),
-                            padding = PaddingValues(9.dp)
-                        ) { TopMenuIcon(item, item.label, 18.dp) }
-                    }
-                    TopMenuClock(Modifier.padding(start = 6.dp))
-                }
+        val seen = rememberUpdatedState(visible)
+        val onFocused: (Boolean) -> Unit = remember { { navFocused = it } }
+        if (wasShown[0]) TopMenu(seen, menu, marked[0], profile, routeFocus, contentFocus, open, openProfiles, focusMenu, onFocused)
+    }
+}
+
+/** By itself, so that a page opening over it builds none of it again. */
+@Composable
+private fun TopMenu(
+    seen: State<Boolean>,
+    menu: TopMenuModel,
+    selectedRoute: String?,
+    profile: AvatarModel?,
+    routeFocus: Map<String, FocusRequester>,
+    contentFocus: FocusRequester,
+    open: (String) -> Unit,
+    openProfiles: () -> Unit,
+    focusMenu: () -> Unit,
+    onFocused: (Boolean) -> Unit
+) {
+    Box(Modifier
+        .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) { if (seen.value) placeable.place(0, 0) }
+        }
+        .fillMaxWidth().padding(horizontal = 36.dp, vertical = 10.dp)
+        .onFocusChanged { onFocused(it.hasFocus) }
+        // Up lands on the open page's item, not on whichever one is right above. Set here and not as the page's
+        // exit, which the page's own focus memory replaces.
+        .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Up) focusMenu() } }
+        .focusGroup()) {
+        if (profile != null) {
+            TopMenuButton(
+                selected = false, contentFocus = contentFocus, onClick = openProfiles,
+                modifier = Modifier.align(Alignment.CenterStart),
+                padding = PaddingValues(start = 4.dp, top = 4.dp, end = 6.dp, bottom = 4.dp)
+            ) {
+                NuvioAvatar(profile, 28.dp, description = profile.name)
+                Icon(Icons.Default.ArrowDropDown, null, Modifier.size(20.dp))
             }
+        }
+        Row(Modifier.align(Alignment.Center).height(TopMenuHeight),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            menu.search?.let { item ->
+                TopMenuButton(
+                    selected = item.route == selectedRoute,
+                    contentFocus = contentFocus,
+                    onClick = { open(item.route) },
+                    modifier = Modifier.focusRequester(routeFocus.getValue(item.route)),
+                    padding = PaddingValues(8.dp)
+                ) { TopMenuIcon(item, item.label, 22.dp) }
+            }
+            menu.words.forEach { item ->
+                TopMenuButton(
+                    selected = item.route == selectedRoute,
+                    contentFocus = contentFocus,
+                    onClick = { open(item.route) },
+                    modifier = Modifier.focusRequester(routeFocus.getValue(item.route))
+                ) { Text(item.label, style = NuvioTheme.textStyles.nav, maxLines = 1) }
+            }
+        }
+        Row(Modifier.align(Alignment.CenterEnd).height(TopMenuHeight),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            com.nuvio.tv.ui.components.PrivateViewingMark(Modifier.padding(end = 4.dp))
+            menu.settings?.let { item ->
+                TopMenuButton(
+                    selected = item.route == selectedRoute,
+                    contentFocus = contentFocus,
+                    onClick = { open(item.route) },
+                    modifier = Modifier.focusRequester(routeFocus.getValue(item.route)),
+                    padding = PaddingValues(9.dp)
+                ) { TopMenuIcon(item, item.label, 18.dp) }
+            }
+            TopMenuClock(Modifier.padding(start = 6.dp))
         }
     }
 }

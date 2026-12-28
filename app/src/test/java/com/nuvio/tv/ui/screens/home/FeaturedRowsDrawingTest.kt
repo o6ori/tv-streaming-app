@@ -54,15 +54,35 @@ class FeaturedRowsDrawingTest {
     }
 
     @Test
-    fun `a card hears of its row scrolling`() {
+    fun `a card of a row that stays closed does not follow the rows`() {
+        val far = FeaturedCards(featured, 5, cards)
+        assertEquals(emptySet<String>(), whileComposeIsBusy(mapOf("card" to { far.alpha(1) })) { rows.requestScrollToItem(1) })
+        assertEquals(1f, far.alpha(1))
+    }
+
+    @Test
+    fun `a card of the open row hears of its row scrolling`() {
+        rows.requestScrollToItem(1)
+        featured.noteOpenRows()
+
         assertEquals(setOf("card"), whileComposeIsBusy(mapOf("card" to { places.alpha(1) })) { cards.requestScrollToItem(1) })
+    }
+
+    @Test
+    fun `a card of a closed row stands still while its row scrolls`() {
+        assertEquals(emptySet<String>(), whileComposeIsBusy(mapOf("card" to { places.alpha(1) })) { cards.requestScrollToItem(1) })
+        assertEquals(1f, places.alpha(1))
+        assertEquals(0f, places.shift(1))
     }
 
     @Test
     fun `a card hears of its row opening`() {
         cards.requestScrollToItem(1)
 
-        assertEquals(setOf("card"), whileComposeIsBusy(mapOf("card" to { places.alpha(1) })) { rows.requestScrollToItem(1) })
+        assertEquals(setOf("card"), whileComposeIsBusy(mapOf("card" to { places.alpha(1) })) {
+            rows.requestScrollToItem(1)
+            featured.noteOpenRows()
+        })
         assertEquals(0f, places.alpha(1))
     }
 }

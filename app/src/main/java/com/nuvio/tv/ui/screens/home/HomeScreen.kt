@@ -313,7 +313,7 @@ fun HomeScreen(
             if (!showStartupLoader) {
                 // Let the populated/error surface and its existing focus targets attach.
                 repeat(2) { androidx.compose.runtime.withFrameNanos { } }
-                kotlinx.coroutines.delay(700)
+                kotlinx.coroutines.delay(if (com.nuvio.tv.core.image.HomeLoadLevel.current == com.nuvio.tv.core.image.HomeLoadLevel.Small) 200 else 700)
                 profileEntry.homeReady = true
             }
         }

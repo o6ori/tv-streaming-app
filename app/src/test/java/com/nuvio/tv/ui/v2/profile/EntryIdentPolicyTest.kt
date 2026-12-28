@@ -328,4 +328,9 @@ class EntryIdentPolicyTest {
         assertFalse(EntryIdentPolicy.holdsHomeDrawing(pending = true, homeReady = false, revealing = true, gate = true))
         assertFalse(EntryIdentPolicy.holdsHomeDrawing(pending = false, homeReady = false, revealing = false, gate = true))
     }
+
+    @Test fun aMarkThatNeverPlaysOnlyCoversLoading() {
+        assertEquals(EntryIdentPolicy.StillHoldMs, EntryIdentPolicy.holdMs(0L, fallback = true, neverPlays = true))
+        assertEquals(EntryIdentPolicy.MinimumCycleMs, EntryIdentPolicy.holdMs(0L, fallback = true))
+    }
 }

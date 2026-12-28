@@ -18,7 +18,7 @@ internal object HeroImageRequests {
         return if (width > 0 && height > 0) backdropKey(heroTransferUrl(url, width), width, height) else null
     }
 
-    private fun backdropKey(source: String, width: Int, height: Int) = "home-hero:$source:${width}x$height"
+    private fun backdropKey(source: String, width: Int, height: Int) = "${com.nuvio.tv.core.image.SameWidePicture.WIDE_PICTURE_PREFIX}$source:${width}x$height"
 
     fun backdrop(context: Context, url: String, width: Int, height: Int): ImageRequest.Builder {
         val source = heroTransferUrl(url, width)

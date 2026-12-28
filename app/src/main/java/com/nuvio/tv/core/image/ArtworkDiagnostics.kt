@@ -35,8 +35,19 @@ object ArtworkDiagnostics {
     private fun host(value: String) = value.toHttpUrlOrNull()?.host ?: "local"
     fun log(message: String) { Log.i(TAG, message.redactLinksForLog()) }
 
+    private val countPictures = object : EventListener() {
+        override fun decodeEnd(request: ImageRequest, decoder: Decoder, options: Options, result: DecodeResult?) = count(result)
+    }
+
+    private fun count(result: DecodeResult?) {
+        val bitmap = (result?.image as? BitmapImage)?.bitmap ?: return
+        com.nuvio.tv.core.performance.CalmCollection.onPicture(
+            bitmap.allocationByteCount.toLong(), com.nuvio.tv.ui.navigation.RemoteIdle::forMs
+        )
+    }
+
     val imageEvents = EventListener.Factory { request ->
-        if (!enabled()) EventListener.NONE else object : EventListener() {
+        if (!enabled()) countPictures else object : EventListener() {
             private val id = ids.incrementAndGet()
             private val start = SystemClock.elapsedRealtime()
             private var decodeStart = 0L
@@ -56,6 +67,7 @@ object ArtworkDiagnostics {
             override fun decodeStart(request: ImageRequest, decoder: Decoder, options: Options) { decodeStart = SystemClock.elapsedRealtime() }
             override fun decodeEnd(request: ImageRequest, decoder: Decoder, options: Options, result: DecodeResult?) {
                 if (result == null) return
+                count(result)
                 emit("decodeMs=${SystemClock.elapsedRealtime() - decodeStart} pixels=${result.image.width}x${result.image.height} bytes=${result.image.size}")
             }
             override fun onSuccess(request: ImageRequest, result: SuccessResult) {

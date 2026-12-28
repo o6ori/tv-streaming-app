@@ -1149,14 +1149,27 @@ internal fun HomeViewModel.schedulePosterStatusReconcilePipeline(rows: List<Cata
     }
     posterStatusReconcileJob = viewModelScope.launch {
         delay(500)
-        val keys = withContext(Dispatchers.Default) { buildPosterStatusKeys(rows) }
+        val lastMovies = lastMovieWatchedItemKeys
+        val lastSeries = lastSeriesWatchedItemKeys
+        // A thousand ids and more: comparing them is not for the screen thread either.
+        val keys = withContext(Dispatchers.Default) {
+            val built = buildPosterStatusKeys(rows)
+            PosterStatusKeys(
+                built.movieItemsByKey, built.seriesItemsByKey,
+                moviesAsIn = lastMovies.takeIf { it == built.movieItemsByKey.keys },
+                seriesAsIn = lastSeries.takeIf { it == built.seriesItemsByKey.keys }
+            )
+        }
         applyPosterStatusKeys(keys)
     }
 }
 
 internal class PosterStatusKeys(
     val movieItemsByKey: Map<String, String>,
-    val seriesItemsByKey: Map<String, String>
+    val seriesItemsByKey: Map<String, String>,
+    /** The set these movies were found to be the same as, if any. */
+    val moviesAsIn: Set<String>? = null,
+    val seriesAsIn: Set<String>? = null
 )
 
 internal fun buildPosterStatusKeys(rows: List<CatalogRow>): PosterStatusKeys {
@@ -1208,7 +1221,7 @@ internal fun HomeViewModel.applyPosterStatusKeys(keys: PosterStatusKeys) {
     val allSeriesItemsByKey = keys.seriesItemsByKey
     val desiredMovieKeys = allMovieItemsByKey.keys
 
-    if (desiredMovieKeys != lastMovieWatchedItemKeys) {
+    if ((keys.moviesAsIn == null || keys.moviesAsIn !== lastMovieWatchedItemKeys) && desiredMovieKeys != lastMovieWatchedItemKeys) {
         lastMovieWatchedItemKeys = desiredMovieKeys
         movieWatchedObserverJobs.values.forEach { it.cancel() }
         movieWatchedObserverJobs.clear()
@@ -1238,7 +1251,9 @@ internal fun HomeViewModel.applyPosterStatusKeys(keys: PosterStatusKeys) {
         lastSeriesWatchedItemKeys = emptySet()
         seriesWatchedObserverJob?.cancel()
         seriesWatchedObserverJob = null
-    } else if (desiredSeriesKeys != lastSeriesWatchedItemKeys || seriesWatchedObserverJob?.isActive != true) {
+    } else if (seriesWatchedObserverJob?.isActive != true ||
+        ((keys.seriesAsIn == null || keys.seriesAsIn !== lastSeriesWatchedItemKeys) && desiredSeriesKeys != lastSeriesWatchedItemKeys)
+    ) {
         lastSeriesWatchedItemKeys = desiredSeriesKeys
         seriesWatchedObserverJob?.cancel()
         val observerProfileId = profileManager.activeProfileId.value

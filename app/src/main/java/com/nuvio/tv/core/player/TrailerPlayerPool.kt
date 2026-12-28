@@ -67,6 +67,22 @@ class TrailerPlayerPool @Inject constructor(
 
         /** How long a carried trailer keeps playing unseen while the details page opens. */
         const val CARRY_WINDOW_MS = 5_000L
+
+        /** What a player and its picture are made of besides the parts [warmUp] builds. */
+        private val PLAYER_CLASSES = listOf(
+            "androidx.media3.exoplayer.ExoPlayerImpl",
+            "androidx.media3.exoplayer.ExoPlayerImplInternal",
+            "androidx.media3.exoplayer.analytics.DefaultAnalyticsCollector",
+            "androidx.media3.exoplayer.mediacodec.MediaCodecUtil",
+            "androidx.media3.exoplayer.source.ProgressiveMediaSource",
+            "androidx.media3.exoplayer.source.MergingMediaSource",
+            "androidx.media3.common.MediaItem",
+            "androidx.media3.common.Format",
+            "androidx.media3.ui.PlayerView",
+            "androidx.media3.ui.AspectRatioFrameLayout",
+            "androidx.media3.ui.SubtitleView",
+            "androidx.media3.ui.PlayerControlView",
+        )
     }
 
     private var _player: ExoPlayer? = null
@@ -359,6 +375,74 @@ class TrailerPlayerPool @Inject constructor(
         }
     }
 
+    /**
+     * Any thread but the screen's, once Home stands still. The first player takes the screen thread over half a second
+     * on a small stick, nearly all of it Android reading and checking the player's classes. Building its parts once and
+     * throwing them away does that here; none of them holds a decoder, a thread or the sound before it is used.
+     */
+    @androidx.annotation.WorkerThread
+    fun warmUp() {
+        if (_player != null || released.get()) return
+        val steps = listOf<() -> Any?>(
+            { trackSelector() },
+            { DefaultBandwidthMeter.Builder(context).build() },
+            { androidx.media3.exoplayer.source.DefaultMediaSourceFactory(trailerMediaCache.playbackFactory()) },
+            {
+                renderersFactory().createRenderers(
+                    mainHandler,
+                    object : androidx.media3.exoplayer.video.VideoRendererEventListener {},
+                    object : androidx.media3.exoplayer.audio.AudioRendererEventListener {},
+                    object : TextOutput {
+                        @Deprecated("Media3 asks for both")
+                        override fun onCues(cues: List<Cue>) = Unit
+                        override fun onCues(cueGroup: CueGroup) = Unit
+                    },
+                    {}
+                )
+            },
+            *PLAYER_CLASSES.map { name -> { Class.forName(name, true, context.classLoader) } }.toTypedArray()
+        )
+        steps.forEach { step -> runCatching { step() } }
+    }
+
+    private fun trackSelector() = TrailerTrackSelector(context).apply {
+        setParameters(
+            buildUponParameters()
+                .setMaxVideoSizeSd()
+                .clearVideoSizeConstraints()
+                .setForceHighestSupportedBitrate(true)
+                .setMaxVideoSize(Integer.MAX_VALUE, com.nuvio.tv.core.image.HomeLoadLevel.current.trailerMaxHeight)
+        )
+    }
+
+    private fun renderersFactory() = object : DefaultRenderersFactory(context) {
+        private var waitingFactory: androidx.media3.exoplayer.mediacodec.MediaCodecAdapter.Factory? = null
+
+        // A trailer opened just after a film closed waits for the film's decoder to be released.
+        override fun getCodecAdapterFactory(): androidx.media3.exoplayer.mediacodec.MediaCodecAdapter.Factory =
+            waitingFactory ?: LeavingScreenCodecAdapterFactory(
+                super.getCodecAdapterFactory(),
+                VideoCodecClose(),
+                who = "trailer"
+            ).also { waitingFactory = it }
+
+        override fun buildTextRenderers(
+            context: Context,
+            output: TextOutput,
+            outputLooper: android.os.Looper,
+            extensionRendererMode: Int,
+            out: ArrayList<Renderer>
+        ) {
+            super.buildTextRenderers(
+                context,
+                SdhFilteringTextOutput(CenteredTextOutput(output)) { cachedPlayerSettings?.subtitleStyle?.effectiveStripSdh == true },
+                outputLooper,
+                extensionRendererMode,
+                out
+            )
+        }
+    }
+
     private fun createPlayer(): ExoPlayer {
         val forceNative = cachedForceNative
         val targetBufferMb = trailerTargetBufferMb(cachedPlayerSettings)
@@ -388,43 +472,8 @@ class TrailerPlayerPool @Inject constructor(
             loadControlBuilder.setAllocator(allocator)
         }
         val loadControl = loadControlBuilder.build()
-        val trackSelector = TrailerTrackSelector(context).apply {
-            setParameters(
-                buildUponParameters()
-                    .setMaxVideoSizeSd()
-                    .clearVideoSizeConstraints()
-                    .setForceHighestSupportedBitrate(true)
-                    .setMaxVideoSize(Integer.MAX_VALUE, com.nuvio.tv.core.image.HomeLoadLevel.current.trailerMaxHeight)
-            )
-        }
-        val renderersFactory = object : DefaultRenderersFactory(context) {
-            private var waitingFactory: androidx.media3.exoplayer.mediacodec.MediaCodecAdapter.Factory? = null
-
-            // A trailer opened just after a film closed waits for the film's decoder to be released.
-            override fun getCodecAdapterFactory(): androidx.media3.exoplayer.mediacodec.MediaCodecAdapter.Factory =
-                waitingFactory ?: LeavingScreenCodecAdapterFactory(
-                    super.getCodecAdapterFactory(),
-                    VideoCodecClose(),
-                    who = "trailer"
-                ).also { waitingFactory = it }
-
-            override fun buildTextRenderers(
-                context: Context,
-                output: TextOutput,
-                outputLooper: android.os.Looper,
-                extensionRendererMode: Int,
-                out: ArrayList<Renderer>
-            ) {
-                super.buildTextRenderers(
-                    context,
-                    SdhFilteringTextOutput(CenteredTextOutput(output)) { cachedPlayerSettings?.subtitleStyle?.effectiveStripSdh == true },
-                    outputLooper,
-                    extensionRendererMode,
-                    out
-                )
-            }
-        }
-        return ExoPlayer.Builder(context, renderersFactory)
+        val trackSelector = trackSelector()
+        return ExoPlayer.Builder(context, renderersFactory())
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(trailerMediaCache.playbackFactory()))
             .setLoadControl(loadControl)
             .setTrackSelector(trackSelector)

@@ -26,12 +26,22 @@ internal fun imageNetworkIsOnline(
     return hasInternet || isVpn
 }
 
+private const val ONLINE_HOLDS_MS = 3_000L
+
 @OptIn(ExperimentalCoilApi::class)
 internal fun imageConnectivityChecker(context: Context): ConnectivityChecker {
     val manager = context.getSystemService(ConnectivityManager::class.java)
         ?: return ConnectivityChecker.ONLINE
+    // Every picture asks, and each question goes to another process twice. Being online holds for a moment; being offline
+    // is asked again each time, so a network that comes back is used at once.
+    val onlineAt = java.util.concurrent.atomic.AtomicLong(Long.MIN_VALUE)
     return ConnectivityChecker {
-        runCatching { manager.imageNetworkIsOnline() }.getOrDefault(true)
+        val now = android.os.SystemClock.elapsedRealtime()
+        val last = onlineAt.get()
+        if (last != Long.MIN_VALUE && now - last < ONLINE_HOLDS_MS) return@ConnectivityChecker true
+        val online = runCatching { manager.imageNetworkIsOnline() }.getOrDefault(true)
+        onlineAt.set(if (online) now else Long.MIN_VALUE)
+        online
     }
 }
 

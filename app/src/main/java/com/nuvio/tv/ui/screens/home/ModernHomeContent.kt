@@ -1048,6 +1048,7 @@ fun ModernHomeContent(
                     FeaturedRows(verticalRowListState, frameWidth, portraitCatalogCardHeight, rowTitleHeight, frameWidth.toPx(), FEATURED_DETAILS_HEIGHT.toPx())
                 }
             } else null
+            LaunchedEffect(featured) { featured?.followOpenRows() }
             val rowHeaderPx = with(localDensity) { (rowTitleHeight + FEATURED_TITLE_BOTTOM).toPx() }
             val verticalRowBringIntoViewSpec = remember(localDensity, defaultBringIntoViewSpec, featured, rowHeaderPx) {
                 val topInsetPx = with(localDensity) { MODERN_ROW_HEADER_FOCUS_INSET.toPx() }

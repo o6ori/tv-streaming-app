@@ -308,6 +308,35 @@ internal class ImagePriorityQueue(
 }
 
 /** Only Home artwork opts in. Cached images never wait behind network/decode work. */
+/**
+ * The frame's own shelf and the look-up of the titles nearby ask for the same wide picture at the same moment. Decoding it
+ * is most of what the box does beside the screen while the viewer browses, so the second waits and takes the first one's.
+ */
+internal object SameWidePicture {
+    private class Turn(val mutex: kotlinx.coroutines.sync.Mutex = kotlinx.coroutines.sync.Mutex()) { var users = 0 }
+    private val turns = HashMap<String, Turn>()
+
+    suspend fun run(chain: Interceptor.Chain): ImageResult {
+        val request = chain.request
+        val key = request.memoryCacheKey?.takeIf {
+            it.startsWith(WIDE_PICTURE_PREFIX) && request.memoryCachePolicy.readEnabled && request.memoryCachePolicy.writeEnabled
+        } ?: return chain.proceed()
+        return oneAtATime(key) { chain.proceed() }
+    }
+
+    suspend fun <T> oneAtATime(key: String, work: suspend () -> T): T {
+        val turn = synchronized(turns) { turns.getOrPut(key) { Turn() }.also { it.users++ } }
+        try {
+            turn.mutex.lock()
+            return try { work() } finally { turn.mutex.unlock() }
+        } finally {
+            synchronized(turns) { if (--turn.users == 0) turns.remove(key) }
+        }
+    }
+
+    const val WIDE_PICTURE_PREFIX = "home-hero:"
+}
+
 class HomePosterLoadingInterceptor(diskDecodeSlots: Int = 2) : Interceptor {
     private val downloads = ImagePriorityQueue(HOME_POSTER_DOWNLOADS, HOME_POSTER_BACKGROUND_DOWNLOADS) {
         HomePosterScroll.scrolling
@@ -325,7 +354,7 @@ class HomePosterLoadingInterceptor(diskDecodeSlots: Int = 2) : Interceptor {
     }
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
-        val priority = chain.request.extras[HomePosterPriorityKey] ?: return chain.proceed()
+        val priority = chain.request.extras[HomePosterPriorityKey] ?: return SameWidePicture.run(chain)
         val visible = !priority.prefetch && !priority.progressive
         if (visible) priority.viewport.visibleRequests.incrementAndGet()
         try { return interceptPrioritized(chain, priority) }

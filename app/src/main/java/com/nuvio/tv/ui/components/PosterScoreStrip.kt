@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -41,8 +42,11 @@ import com.nuvio.tv.domain.model.MDBListSettings
 import kotlinx.coroutines.flow.Flow
 
 /** What every strip shares: the scores, the little logos and one text measurer, so a poster brings nothing of its own. */
-class PosterScoreArt(val book: PosterScoreBook, internal val measurer: TextMeasurer) {
+class PosterScoreArt(val book: PosterScoreBook, private val measurer: TextMeasurer) {
     internal var icons by mutableStateOf<Map<ScoreIcon, ImageBitmap>>(emptyMap())
+    /** There are only a few hundred different scores, and every row that comes up shows the same ones again. */
+    private val laidOut = HashMap<String, TextLayoutResult>()
+    internal fun words(text: String): TextLayoutResult = laidOut.getOrPut(text) { measurer.measure(text, ScoreText) }
 }
 
 /** Null where posters carry no scores. */
@@ -77,7 +81,7 @@ fun rememberPosterScoreArt(
 ): PosterScoreArt? {
     if (!stripsOn) return null
     val scope = rememberCoroutineScope()
-    val measurer = rememberTextMeasurer(cacheSize = 128)
+    val measurer = rememberTextMeasurer(cacheSize = 0)
     val art = remember { PosterScoreArt(PosterScoreBook(scope, remoteRestedMs, look = look), measurer) }
     val context = LocalContext.current
     val iconPx = with(LocalDensity.current) { 32.dp.roundToPx() }
@@ -117,7 +121,7 @@ fun PosterScoreStrip(itemId: String?, itemType: String?, modifier: Modifier = Mo
             val between = 3.dp.toPx()
             val pieces = scores.map { score ->
                 val icon = icons[score.icon]
-                Triple(icon, icon?.let { iconHeight * it.width / it.height } ?: 0f, art.measurer.measure(score.text, ScoreText))
+                Triple(icon, icon?.let { iconHeight * it.width / it.height } ?: 0f, art.words(score.text))
             }
             val pad = 6.dp.toPx()
             val gap = 7.dp.toPx()

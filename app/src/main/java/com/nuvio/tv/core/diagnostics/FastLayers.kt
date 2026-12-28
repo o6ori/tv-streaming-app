@@ -11,12 +11,12 @@ import java.lang.reflect.Method
  * RenderNode. Android 9 has the same RenderNode, but keeps it from apps, so Compose falls back to a whole View for
  * every layer: on the stick, drawing those took more of a late picture's time than anything else.
  *
- * This opens those two classes, and nothing more, for this app alone. If it does not work out nothing is lost: Compose
+ * This opens those two classes, and the one [com.nuvio.tv.core.performance.CalmCollection] needs, for this app alone. If it does not work out nothing is lost: Compose
  * tries a RenderNode first and goes back to Views when that fails. `adb shell setprop debug.arc.nodes 0` before a
  * start leaves it out, for comparing.
  */
 object FastLayers {
-    internal val OPENED = arrayOf("Landroid/view/RenderNode;", "Landroid/view/DisplayListCanvas;")
+    internal val OPENED = arrayOf("Landroid/view/RenderNode;", "Landroid/view/DisplayListCanvas;", "Ldalvik/system/VMRuntime;")
 
     fun open() {
         if (!isNeeded(Build.VERSION.SDK_INT, setting())) return

@@ -108,6 +108,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -582,32 +583,41 @@ class MetaDetailsViewModel @Inject constructor(
                 .collect(screensaverController::setTrailerWatched)
         }
         if (opened) onVisitStarted()
-        posterOptions.bind(viewModelScope)
-        observeMetaViewSettings()
-        observeTrailerAutoplaySettings()
-        observeTrailerPlaybackFailures()
-        observeTraktCommentsAvailability()
-        observeLibraryState()
-        observeWatchProgress()
-        observeMovieResumeProgress()
-        observeWatchedEpisodes()
-        observeMovieWatched()
-        observeRelatedWatchedStatus()
-        observeBlurUnwatchedEpisodes()
-        observeSeasonPostersEnabled()
-        observeEpisodeOptionsOverlayStyle()
-        observeEpisodeSynopsisUnderRow()
-        observeDetailButtonLabels()
-        observeOverallRatingsVisibility()
-        observeDetailImdbRatingsVisibility()
+        val parts = listOf<() -> Unit>(
+            { posterOptions.bind(viewModelScope) },
+            ::observeMetaViewSettings,
+            ::observeTrailerAutoplaySettings,
+            ::observeTrailerPlaybackFailures,
+            ::observeTraktCommentsAvailability,
+            ::observeLibraryState,
+            ::observeWatchProgress,
+            ::observeMovieResumeProgress,
+            ::observeWatchedEpisodes,
+            ::observeMovieWatched,
+            ::observeRelatedWatchedStatus,
+            ::observeBlurUnwatchedEpisodes,
+            ::observeSeasonPostersEnabled,
+            ::observeEpisodeOptionsOverlayStyle,
+            ::observeEpisodeSynopsisUnderRow,
+            ::observeDetailButtonLabels,
+            ::observeOverallRatingsVisibility,
+            ::observeDetailImdbRatingsVisibility,
+            ::observePosterCornerRadius,
+            ::observeShowFullReleaseDate,
+            ::observeHideUnreleasedContent,
+            ::observeRewatchRuns,
+            ::loadMeta
+        )
+        // All of it together holds a small stick up for several pictures. A page made ready while somebody browses starts
+        // part by part, each behind the presses and pictures that wait.
+        if (opened) parts.forEach { it() } else viewModelScope.launch { parts.forEach { yield(); it() } }
+    }
+
+    private fun observePosterCornerRadius() {
         viewModelScope.launch {
             layoutPreferenceDataStore.posterCardCornerRadiusDp
                 .collect { _posterCardCornerRadiusDp.value = it }
         }
-        observeShowFullReleaseDate()
-        observeHideUnreleasedContent()
-        observeRewatchRuns()
-        loadMeta()
     }
 
     /** The page is on screen; for one made ready early this is when the visit starts. */

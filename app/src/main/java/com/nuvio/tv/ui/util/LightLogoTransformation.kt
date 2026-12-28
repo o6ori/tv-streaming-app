@@ -28,14 +28,17 @@ internal object LightLogoTransformation : Transformation() {
         var light = 0.0
         var colourful = 0.0
         var count = 0
-        val hsv = FloatArray(3)
         for (x in 0 until bitmap.width step step) for (y in 0 until bitmap.height step step) {
             val pixel = bitmap.getPixel(x, y)
             if (Color.alpha(pixel) <= 50) continue
-            light += (0.2126 * Color.red(pixel) + 0.7152 * Color.green(pixel) + 0.0722 * Color.blue(pixel)) / 255
-            Color.colorToHSV(pixel, hsv)
+            val red = Color.red(pixel)
+            val green = Color.green(pixel)
+            val blue = Color.blue(pixel)
+            light += (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
+            // The brightness and saturation of colorToHSV, without its call into the system for each point.
+            val most = maxOf(red, green, blue)
             // Near black a hue means nothing.
-            if (hsv[2] > .15f) colourful += hsv[1]
+            if (most / 255f > .15f) colourful += (most - minOf(red, green, blue)) / most.toFloat()
             count++
         }
         return count > 0 && light / count < .3 && colourful / count < .2

@@ -148,6 +148,12 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     fun startDeferredServices() {
         if (!deferredServicesStarted.compareAndSet(false, true)) return
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch { libraryStatusAutomation.get().start() }
+        com.nuvio.tv.core.performance.CompileOnce.start(
+            this,
+            restedMs = com.nuvio.tv.ui.navigation.RemoteIdle::forMs,
+            busy = { screensaverController.playbackActive.value },
+            onScreen = { com.nuvio.tv.core.player.MemoryPressure.inFront }
+        )
     }
 
     // Files read on the screen thread while the app is set up: opened here first so they load in parallel.
@@ -161,7 +167,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         com.nuvio.tv.core.util.StartupLatencyTrace.coldOnce("app_create")
         com.nuvio.tv.core.diagnostics.FastLayers.open()
+        com.nuvio.tv.core.diagnostics.ComposerChoice.apply()
         com.nuvio.tv.core.diagnostics.ScreenThreadSamples.startIfAsked(this)
+        com.nuvio.tv.core.diagnostics.BackgroundSamples.startIfAsked(this)
         com.nuvio.tv.core.image.PosterUpdates.started(System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime())
         warmStartPreferences()
         com.nuvio.tv.core.tmdb.TmdbKey.init(this)
@@ -211,6 +219,9 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // delayed and on IO: walking thousands of cache entries must not land
         // on the cold-start path.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+            // It opens every folder of the caches, in the middle of the first browsing: only when somebody asks,
+            // `adb shell setprop log.tag.<tag> VERBOSE`.
+            if (!android.util.Log.isLoggable(CACHE_TAG, android.util.Log.VERBOSE)) return@launch
             delay(CACHE_READOUT_DELAY_MS)
             logCacheSizes()
         }

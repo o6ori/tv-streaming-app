@@ -4,19 +4,29 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /*
  * Rows with one wide frame. The frame stands still at the left of the chosen row and shows the selected title; the
  * posters slide past underneath it. Everything that opens up around the frame follows from how far the lists have
- * scrolled and is done while drawing, so no card changes size and nothing is measured again on the way.
+ * scrolled and is done while placing and drawing, so no card changes size and nothing is measured again on the way.
  */
 
 /** Width of a poster against the poster width setting: larger than in plain rows, since the frame is the page's picture. */
@@ -97,6 +107,21 @@ internal class FeaturedRows(
      */
     val rowPosition: Float get() = rows.featuredPosition()
 
+    /**
+     * The rows that are open or on their way: one at rest, two during a step. A card asks this first, so that during a
+     * step only these rows' cards are worked out for each picture, not every card on the screen.
+     */
+    var openRows: IntRange by mutableStateOf(Snapshot.withoutReadObservation { rowsOpenNow() })
+        private set
+
+    private fun rowsOpenNow(): IntRange = rowPosition.let { floor(it).toInt()..ceil(it).toInt() }
+
+    fun noteOpenRows(now: IntRange = rowsOpenNow()) { openRows = now }
+
+    suspend fun followOpenRows() = snapshotFlow { rowsOpenNow() }.collect { noteOpenRows(it) }
+
+    fun openness(row: Int): Float = if (row in openRows) featuredOpenness(row, rowPosition) else 0f
+
     fun rowShift(row: Int): Float = featuredRowShift(row, rowPosition, detailsPx)
 
     fun extra(cards: LazyListState, index: Int): Float {
@@ -131,21 +156,35 @@ internal val LocalFeaturedRows = staticCompositionLocalOf<FeaturedRows?> { null 
 
 /** Moves a row down for the details of the row above it. */
 internal fun Modifier.featuredRow(featured: FeaturedRows?, row: Int): Modifier =
-    if (featured == null) this else graphicsLayer { translationY = featured.rowShift(row) }
+    if (featured == null) this else movedInPlace({ IntOffset(0, featured.rowShift(row).roundToInt()) }) {}
+
+/**
+ * Moves something by placing it elsewhere instead of by drawing it elsewhere. It looks the same, but for anything whose
+ * layer is moved Compose works out the place of every single part inside again for each picture (RectManager's way for
+ * transformed layers); for a new place it moves them all at once. What only [layer] reads is not laid out again.
+ */
+private fun Modifier.movedInPlace(by: () -> IntOffset, layer: GraphicsLayerScope.() -> Unit): Modifier =
+    layout { measurable, constraints ->
+        val content = measurable.measure(constraints)
+        layout(content.width, content.height) { content.placeWithLayer(by(), layerBlock = layer) }
+    }
 
 /** The places of a row's cards. */
 @Stable
 internal class FeaturedCards(private val featured: FeaturedRows, private val row: Int, private val cards: LazyListState) {
     // Plain reads, for the reason given at FeaturedRows.rowPosition.
-    private val open: Float get() = featuredOpenness(row, featured.rowPosition)
+    private val open: Float get() = featured.openness(row)
 
-    fun shift(index: Int): Float =
-        featuredCardShift(index, cards.featuredPosition(), { featured.extra(cards, it) }, open)
+    fun shift(index: Int, open: Float = this.open): Float =
+        if (open <= 0f) 0f else featuredCardShift(index, cards.featuredPosition(), { featured.extra(cards, it) }, open)
 
-    fun alpha(index: Int): Float = featuredCardAlpha(index, cards.featuredPosition(), open)
+    fun alpha(index: Int, open: Float = this.open): Float =
+        if (open <= 0f) 1f else featuredCardAlpha(index, cards.featuredPosition(), open)
 
-    fun modifier(index: Int, rtl: Boolean): Modifier = Modifier.graphicsLayer {
-        translationX = if (rtl) -shift(index) else shift(index)
+    fun modifier(index: Int, rtl: Boolean): Modifier = Modifier.movedInPlace({
+        val shift = shift(index).roundToInt()
+        IntOffset(if (rtl) -shift else shift, 0)
+    }) {
         alpha = alpha(index)
         // The poster and what little lies on it fade by themselves, or every step to another row takes two surfaces.
         compositingStrategy = CompositingStrategy.ModulateAlpha

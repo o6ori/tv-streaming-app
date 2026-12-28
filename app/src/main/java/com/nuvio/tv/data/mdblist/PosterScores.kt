@@ -14,7 +14,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class ScoreSource { IMDB, TOMATOES, METACRITIC }
@@ -22,11 +21,17 @@ enum class ScoreSource { IMDB, TOMATOES, METACRITIC }
 /** One score as it stands on a poster. [low] is a tomato that has gone off. */
 data class PosterScore(val source: ScoreSource, val text: String, val low: Boolean = false)
 
+/** As `%.1f` writes it, without the formatter: this runs while posters are drawn. */
+internal fun oneDecimal(value: Double): String {
+    val tenths = (value * 10).roundToInt()
+    return "${tenths / 10}.${tenths % 10}"
+}
+
 /** The scores [chosen] that the title has, always in the same order, so an eye that knows the place finds them. */
 fun posterScores(ratings: MDBListRatings, chosen: Set<ScoreSource>): List<PosterScore> =
     ScoreSource.entries.filter { it in chosen }.mapNotNull { source ->
         when (source) {
-            ScoreSource.IMDB -> ratings.imdb?.let { PosterScore(source, String.format(Locale.US, "%.1f", it)) }
+            ScoreSource.IMDB -> ratings.imdb?.let { PosterScore(source, oneDecimal(it)) }
             ScoreSource.TOMATOES -> ratings.tomatoes?.let {
                 PosterScore(source, "${it.roundToInt()}%", low = ratings.tomatoesStatus == RottenTomatoesStatus.ROTTEN)
             }

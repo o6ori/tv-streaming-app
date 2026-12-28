@@ -15,6 +15,6 @@ class FastLayersTest {
 
     @Test
     fun `it opens the two drawing classes and nothing else`() {
-        assertEquals(listOf("Landroid/view/RenderNode;", "Landroid/view/DisplayListCanvas;"), FastLayers.OPENED.toList())
+        assertEquals(listOf("Landroid/view/RenderNode;", "Landroid/view/DisplayListCanvas;", "Ldalvik/system/VMRuntime;"), FastLayers.OPENED.toList())
     }
 }

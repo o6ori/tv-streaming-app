@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="splash_background">#03050A</color>
+    <!-- The dark of the spotlights at the start, as in SpotlightScene. -->
+    <color name="opening_stage">#08060A</color>
 </resources>

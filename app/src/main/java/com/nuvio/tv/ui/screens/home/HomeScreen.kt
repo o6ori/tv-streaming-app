@@ -319,6 +319,7 @@ fun HomeScreen(
         }
     }
     LaunchedEffect(profileEntry?.pending) { viewModel.setTrailerIntroHold(profileEntry?.pending == true) }
+    if (!showStartupLoader) com.nuvio.tv.ui.opening.OpeningPageStands()
     ReportDrawnWhen { !showStartupLoader && profileEntry?.pending != true }
     com.nuvio.tv.ui.screens.calendar.CalendarHomeSignal(contentShown = !showStartupLoader)
 

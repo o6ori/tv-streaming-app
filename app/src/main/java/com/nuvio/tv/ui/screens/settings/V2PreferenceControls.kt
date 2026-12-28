@@ -28,13 +28,13 @@ import com.nuvio.tv.domain.model.GlassPreset
 import com.nuvio.tv.domain.model.GlassTintMode
 import com.nuvio.tv.domain.model.NavigationStyle
 import com.nuvio.tv.domain.model.PlayerChromeStyle
-import com.nuvio.tv.domain.model.IntroStyle
 import com.nuvio.tv.domain.model.SettingsBackground
 import com.nuvio.tv.domain.model.FocusStyle
 import com.nuvio.tv.domain.model.UiScaleMode
 import com.nuvio.tv.domain.model.V2AppearancePreferences
 import com.nuvio.tv.domain.model.VisualStyle
 import com.nuvio.tv.domain.model.VisualQualityMode
+import com.nuvio.tv.ui.opening.OpeningPreferences
 import com.nuvio.tv.ui.v2.appearance.LocalDeviceUiPreferences
 import com.nuvio.tv.ui.v2.appearance.LocalUiScaleDecision
 import com.nuvio.tv.ui.v2.quality.LocalVisualQuality
@@ -70,52 +70,22 @@ internal fun V2PreferenceControls(part: V2PreferencePart, initialFocusRequester:
                 DeviceUiPreferenceStore.update(context) { it.copy(interfaceExperience = value) }
             }
         )
-        // The intro plays in both interfaces, so its rows read the stored appearance when the Arc one is not in use.
-        val stored by remember { V2AppearancePreferenceStore.flow(context) }.collectAsState(initial = null)
-        val intro = appearance ?: stored
-        if (intro != null) {
-            SettingsToggleRow(
-                title = stringResource(R.string.v2_intro_animation_title),
-                subtitle = stringResource(R.string.v2_intro_animation_subtitle),
-                checked = intro.introAnimationEnabled,
-                onToggle = { scope.launch {
-                    V2AppearancePreferenceStore.update(context) { it.copy(introAnimationEnabled = !it.introAnimationEnabled) }
-                } }
-            )
-            if (intro.introAnimationEnabled) {
-                V2ChoiceRow(
-                    title = stringResource(R.string.v2_intro_style_title),
-                    subtitle = stringResource(R.string.v2_intro_style_subtitle),
-                    selected = intro.introStyle,
-                    options = listOf(
-                        IntroStyle.ARC_OF_LIGHT to stringResource(R.string.v2_intro_style_arc_of_light),
-                        IntroStyle.IGNITION to stringResource(R.string.v2_intro_style_ignition)
-                    ),
-                    onSelect = { value ->
-                        V2AppearancePreferenceStore.update(context) { it.copy(introStyle = value) }
-                    }
-                )
-                if (intro.introStyle == IntroStyle.ARC_OF_LIGHT) {
-                    val glowOn = intro.introGlow(arcLook() == ArcLook.PURE_BLACK)
-                    SettingsToggleRow(
-                        title = stringResource(R.string.v2_intro_glow_title),
-                        subtitle = stringResource(R.string.v2_intro_glow_subtitle),
-                        checked = glowOn,
-                        onToggle = { scope.launch {
-                            V2AppearancePreferenceStore.update(context) { it.copy(introGlowEnabled = !glowOn) }
-                        } }
-                    )
-                }
-                SettingsToggleRow(
-                    title = stringResource(R.string.v2_intro_sound_title),
-                    subtitle = stringResource(R.string.v2_intro_sound_subtitle),
-                    checked = intro.introSoundEnabled,
-                    onToggle = { scope.launch {
-                        V2AppearancePreferenceStore.update(context) { it.copy(introSoundEnabled = !it.introSoundEnabled) }
-                    } }
-                )
-            }
-        }
+        // Both are read before a profile is known, so they belong to this TV.
+        val start = remember { OpeningPreferences(context) }
+        var animation by remember { mutableStateOf(start.animation) }
+        var sound by remember { mutableStateOf(start.sound) }
+        SettingsToggleRow(
+            title = stringResource(R.string.startup_animation_title),
+            subtitle = stringResource(R.string.startup_animation_subtitle),
+            checked = animation,
+            onToggle = { animation = !animation; start.animation = animation }
+        )
+        if (animation) SettingsToggleRow(
+            title = stringResource(R.string.startup_sound_title),
+            subtitle = stringResource(R.string.startup_sound_subtitle),
+            checked = sound,
+            onToggle = { sound = !sound; start.sound = sound }
+        )
         if (appearance != null) {
             V2ChoiceRow(
                 title = stringResource(R.string.v2_look_title),

@@ -458,6 +458,7 @@ open class MainActivity : ComponentActivity() {
 
     /** True after an idle-overlay wake until the waking press's ACTION_UP has been swallowed. */
     private var swallowKeysUntilUp = false
+    private var opening: com.nuvio.tv.ui.opening.Opening? = null
     private val ambientIdleController by lazy { AmbientIdleController(screensaverController) }
     private var calendarMenuKeyDown = false
     @Inject lateinit var phoneRemote: com.nuvio.tv.core.server.PhoneRemote
@@ -562,6 +563,8 @@ open class MainActivity : ComponentActivity() {
         val launchEpisode = intent?.getIntExtra("episode", -1)?.takeIf { it >= 0 }
         val launchEpisodeTitle = intent?.getStringExtra("episodeTitle")
         pendingDeepLinkUrl.value = launchDeepLink(intent?.dataString, savedInstanceState != null, intent?.flags ?: 0)
+
+        val opensContent = launchContentId != null || pendingDeepLinkUrl.value != null
 
         setContent { InstallGentlePrefetchScheduler(); LauncherOnlySemantics(rememberLauncherOnlyAccessibility().value) {
             var hasSelectedProfileThisSession by rememberSaveable { mutableStateOf(false) }
@@ -903,6 +906,7 @@ open class MainActivity : ComponentActivity() {
                     com.nuvio.tv.ui.v2.atmosphere.LocalAtmosphereTrying provides (atmosphereTrial != null),
                     com.nuvio.tv.ui.v2.atmosphere.LocalAtmosphereFocusStage provides atmosphereFocusStage,
                     com.nuvio.tv.ui.v2.profile.LocalProfileEntryState provides profileEntry,
+                    com.nuvio.tv.ui.opening.LocalOpening provides opening,
                     LocalDensity provides clampedFontScaleDensity,
                     LocalBringIntoViewSpec provides bringIntoViewSpec,
                     LocalFastHorizontalNavigationEnabled provides mainUiPrefs.fastHorizontalNavigationEnabled,
@@ -996,6 +1000,7 @@ open class MainActivity : ComponentActivity() {
                             startPicture.end()
                             signInShown = true
                         }
+                        com.nuvio.tv.ui.opening.OpeningPageStands()
                         SignInScreen(
                             onBack = { finish() },
                             joining = joiningAccount,
@@ -1009,36 +1014,16 @@ open class MainActivity : ComponentActivity() {
                     SideEffect { signInGate.inside = true }
 
                     val shouldShowProfileSelection = com.nuvio.tv.core.profile.ProfileStartGate.showPicker(
-                        hasSelectedProfileThisSession, profiles.size, activeProfileHasPin, v2ProfilePickerRequested
+                        hasSelectedProfileThisSession, profiles.size, activeProfileHasPin, v2ProfilePickerRequested, opensContent
                     )
 
                     if (shouldShowProfileSelection) {
                         SideEffect { startPicture.end() }
-                        // The intro follows the pick, so its art is made ready while the profile page is up.
-                        val pickerPalette = NuvioTheme.arcPalette
-                        val pickerStone = com.nuvio.tv.ui.brand.ObsidianMark.stoneFor(
-                            com.nuvio.tv.ui.v2.appearance.LocalV2Appearance.current?.visualStyle, pickerPalette)
-                        val pickerView = LocalView.current
-                        val pickerStyle = com.nuvio.tv.ui.v2.appearance.LocalV2Appearance.current?.visualStyle
-                        var pickerFocusId by remember { mutableStateOf<Int?>(null) }
-                        DisposableEffect(Unit) { onDispose { com.nuvio.tv.ui.brand.ArcIntroPrep.leftEarlyScreen() } }
-                        LaunchedEffect(pickerFocusId, pickerPalette, pickerStone, mainUiPrefs.experienceModeLoaded, device.interfaceExperience, appearance.introAnimationEnabled) {
-                            if (mainUiPrefs.experienceModeLoaded && appearance.introAnimationEnabled && !profileEntry.hasRunThisSession &&
-                                appearance.introStyle == com.nuvio.tv.domain.model.IntroStyle.IGNITION) {
-                                // After the page's own first frames, and at background priority, so the page is not held up.
-                                repeat(3) { withFrameNanos { } }
-                                // The art follows the profile the focus rests on, since that is the one about to be picked.
-                                val focusedPalette = pickerFocusId?.let { id -> com.nuvio.tv.ui.brand.introPaletteFor(themeDataStore.getThemeForProfile(id)) }
-                                val palette = focusedPalette ?: pickerPalette
-                                val stone = if (focusedPalette == null) pickerStone else com.nuvio.tv.ui.brand.ObsidianMark.stoneFor(pickerStyle, palette)
-                                com.nuvio.tv.ui.brand.ArcIntroPrep.warm(context, palette, pickerView.width, pickerView.height, early = true, stone = stone)
-                            }
-                        }
+                        com.nuvio.tv.ui.opening.OpeningPageStands()
                         ProfileSelectionScreen(
-                            onProfileFocusSettled = { pickerFocusId = it },
                             onProfileSelected = {
                                 v2ProfilePickerRequested = false
-                                profileEntry.start(appearance.introAnimationEnabled)
+                                profileEntry.start(false)
                                 hasSelectedProfileThisSession = true
                                 if (authManager.authState.value is AuthState.FullAccount) {
                                     startupSyncService.requestSyncNow()
@@ -1048,18 +1033,6 @@ open class MainActivity : ComponentActivity() {
                         return@Surface
                     }
 
-                    // Past sign-in and the profile page, the intro is what comes next: get its art ready while Home loads.
-                    val introPalette = NuvioTheme.arcPalette
-                    val introStone = com.nuvio.tv.ui.brand.ObsidianMark.stoneFor(
-                        com.nuvio.tv.ui.v2.appearance.LocalV2Appearance.current?.visualStyle, introPalette)
-                    val rootView = LocalView.current
-                    LaunchedEffect(introPalette, introStone, mainUiPrefs.experienceModeLoaded, device.interfaceExperience, appearance.introAnimationEnabled) {
-                        if (mainUiPrefs.experienceModeLoaded && appearance.introAnimationEnabled && !profileEntry.hasRunThisSession &&
-                            appearance.introStyle == com.nuvio.tv.domain.model.IntroStyle.IGNITION) {
-                            com.nuvio.tv.ui.brand.ArcIntroPrep.warm(context, introPalette, rootView.width, rootView.height, stone = introStone)
-                            com.nuvio.tv.ui.brand.ArcIntroPrep.hurry()
-                        }
-                    }
                     val layoutChosen = mainUiPrefs.hasChosenLayout
                     if (layoutChosen == null || !mainUiPrefs.experienceModeLoaded || installedAddons == null) {
                         Box(
@@ -1127,6 +1100,7 @@ open class MainActivity : ComponentActivity() {
 
                     if (needsEssentialAddonSetup) {
                         SideEffect { startPicture.end() }
+                        com.nuvio.tv.ui.opening.OpeningPageStands()
                         EssentialAddonSetupScreen(
                             onSkip = {
                                 lifecycleScope.launch {
@@ -1136,12 +1110,11 @@ open class MainActivity : ComponentActivity() {
                         )
                         return@Surface
                     }
-                    // A remembered profile still receives one branded cold-entry handoff.
-                    // Explicit profile selection starts it above; ordinary navigation never replays it.
+                    // The start plays over the whole app (Opening); there is no entrance of its own after a profile is picked.
                     // A handoff that loses Home (profiles arriving after the first sign-in) must not keep holding the keys.
                     DisposableEffect(profileEntry) { onDispose { profileEntry.finish() } }
                     LaunchedEffect(device.interfaceExperience) {
-                        if (profileEntry.shouldStartOnEntry() && !playbackUiActive) profileEntry.start(appearance.introAnimationEnabled)
+                        if (profileEntry.shouldStartOnEntry() && !playbackUiActive) profileEntry.start(false)
                     }
                     val v2Appearance = com.nuvio.tv.ui.v2.appearance.LocalV2Appearance.current
                     val sidebarCollapsed = mainUiPrefs.sidebarCollapsed
@@ -1777,45 +1750,12 @@ open class MainActivity : ComponentActivity() {
                                 }
                             )
                             LaunchedEffect(currentRoute, profileEntry.pending) {
-                                if (currentRoute != null && currentRoute != Screen.Home.route) profileEntry.finish()
-                            }
-                            if (profileEntry.pending && !playbackUiActive) {
-                                val opening by rememberUpdatedState(com.nuvio.tv.ui.v2.atmosphere.LocalAtmosphere.current?.active)
-                                com.nuvio.tv.ui.v2.profile.ProfileEntryIdent(
-                                    profileEntry,
-                                    soundEnabled = appearance.introSoundEnabled,
-                                    startPicture = startPicture,
-                                    openingSettled = atmosphereSettled,
-                                    themedSound = {
-                                        val active = opening
-                                        if (active == null || !active.openingSound) null
-                                        else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                            com.nuvio.tv.core.atmosphere.sound.AtmosphereOpening.soundUri(context, active)
-                                        }
-                                    },
-                                    lessFlashing = atmosphereSettings.lessFlashing || opening?.lessFlashing == true,
-                                    style = appearance.introStyle,
-                                    glow = appearance.introGlow(
-                                        com.nuvio.tv.ui.v2.components.arcLook() == com.nuvio.tv.ui.v2.components.ArcLook.PURE_BLACK
-                                    )
-                                ) {
-                                    v2ProfilePickerRequested = true
-                                    hasSelectedProfileThisSession = false
+                                if (currentRoute != null && currentRoute != Screen.Home.route) {
+                                    profileEntry.finish()
+                                    opening?.pageStands()
                                 }
-                            } else if (
-                                startPicture.showing && com.nuvio.tv.ui.v2.profile.EntryIdentPolicy.introComing(
-                                    pending = profileEntry.pending,
-                                    nuvioV2 = true,
-                                    introEnabled = appearance.introAnimationEnabled,
-                                    startsOnEntry = profileEntry.shouldStartOnEntry(),
-                                    playbackUiActive = playbackUiActive
-                                )
-                            ) {
-                                // The ident starts with the next frame: keep the start window's colour over Home until then.
-                                Box(Modifier.fillMaxSize().startPicture(startPicture))
-                            } else {
-                                SideEffect { startPicture.end() }
                             }
+                            SideEffect { startPicture.end() }
 
 
                             val isTrailerPlaying by trailerPlayerPool.isTrailerPlaying.collectAsState()
@@ -1875,6 +1815,11 @@ open class MainActivity : ComponentActivity() {
                 }
             }
             }
+        }
+
+        // Only for the app as such: a title or link opened from outside is what the person waits for.
+        if (savedInstanceState == null && !opensContent) {
+            opening = com.nuvio.tv.ui.opening.Opening.start(this)
         }
 
         com.nuvio.tv.ui.v2.diagnostics.UiFrameDiagnostics.frames.clear()
@@ -2034,6 +1979,7 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (opening?.onKey(event) == true) return true
         com.nuvio.tv.ui.v2.components.FocusArrival.onKey(event)
         com.nuvio.tv.ui.navigation.RemoteIdle.onKey()
         if (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP) {
@@ -2139,6 +2085,7 @@ open class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        opening?.leave()
         phoneRemote.appHidden()
         externalPlaybackTracker.onExternalPlayerCoveredApp()
         super.onStop()

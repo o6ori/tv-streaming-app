@@ -247,7 +247,7 @@ class SettingsSearchTest {
         val appearanceSource = File(settingsFolder, "ThemeSettingsScreen.kt").readText()
         listOf(
             "atmosphere_amount_title", "atmosphere_greeting_title", "atmosphere_decorations_title", "atmosphere_less_flashing_title",
-            "atmosphere_opening_sound_title", "atmosphere_moment_sounds_title", "atmosphere_background_sound_title",
+            "atmosphere_moment_sounds_title", "atmosphere_background_sound_title",
             "atmosphere_theme_label"
         ).forEach { key ->
             assertTrue(key, "R.string.$key" in pageSource.substringAfter("internal fun AtmospherePage("))
@@ -262,7 +262,7 @@ class SettingsSearchTest {
 
     private val atmosphereKeys = listOf(
         R.string.atmosphere_title, R.string.atmosphere_amount_title, R.string.atmosphere_greeting_title,
-        R.string.atmosphere_decorations_title, R.string.atmosphere_less_flashing_title, R.string.atmosphere_opening_sound_title,
+        R.string.atmosphere_decorations_title, R.string.atmosphere_less_flashing_title,
         R.string.atmosphere_moment_sounds_title, R.string.atmosphere_background_sound_title, R.string.atmosphere_theme_label
     )
 

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="v2_experience_title">Interface experience</string>
+    <string name="startup_animation_title">Startup animation</string>
+    <string name="startup_animation_subtitle">Spotlights find Curtain\'s name when the app opens. Any button skips them</string>
+    <string name="startup_sound_title">Startup sound</string>
+    <string name="startup_sound_subtitle">Play the quiet sound that goes with it</string>
     <string name="v2_intro_animation_title">Intro animation</string>
     <string name="v2_intro_animation_subtitle">Show the intro while Home and posters load in the background</string>
     <string name="v2_intro_sound_title">Intro sound</string>

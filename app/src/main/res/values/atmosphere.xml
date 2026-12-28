@@ -47,7 +47,7 @@
     <string name="atmosphere_opening_sound_title">Opening sound</string>
     <string name="atmosphere_opening_sound_subtitle">The intro plays the theme\'s own sound. Needs Intro sound on</string>
     <string name="atmosphere_moment_sounds_title">Moment sounds</string>
-    <string name="atmosphere_moment_sounds_subtitle">Thunder after lightning, fireworks at midnight. Needs Intro sound on</string>
+    <string name="atmosphere_moment_sounds_subtitle">Thunder after lightning, fireworks at midnight</string>
     <string name="atmosphere_background_sound_title">Background sound</string>
     <string name="atmosphere_background_sound_subtitle">Quiet rain, fire or wind on Home. Stops for trailers and playback</string>
     <string name="atmosphere_less_flashing_title">Less flashing</string>

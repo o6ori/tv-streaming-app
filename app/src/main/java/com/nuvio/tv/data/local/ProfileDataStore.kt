@@ -38,7 +38,8 @@ class ProfileDataStore @Inject constructor(
     private val profilesJsonKey = stringPreferencesKey("profiles_json")
     private val activeProfileIdKey = intPreferencesKey("active_profile_id")
     private val hasEverSelectedProfileKey = booleanPreferencesKey("profile_has_ever_selected")
-    private val rememberLastProfileEnabledKey = booleanPreferencesKey("remember_last_profile_enabled")
+    /** A new name since 1.0.19: every start opens on the profiles, and only who asks for it from then on goes past them. */
+    private val rememberLastProfileEnabledKey = booleanPreferencesKey("open_with_last_profile")
     private val confirmExitEnabledKey = booleanPreferencesKey("confirm_exit_enabled")
     private val startupSplashEnabledKey = booleanPreferencesKey("startup_splash_enabled")
 

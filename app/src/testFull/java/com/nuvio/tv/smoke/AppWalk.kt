@@ -20,8 +20,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nuvio.tv.MainActivity
 import com.nuvio.tv.core.account.SignInGate
 import com.nuvio.tv.core.setup.FirstRunStatus
+import com.nuvio.tv.data.local.ProfileDataStore
 import com.nuvio.tv.data.local.backupOnboardingStore
 import com.nuvio.tv.launcher.AppIconDefault
+import com.nuvio.tv.ui.opening.OpeningPreferences
+import com.squareup.moshi.Moshi
 import java.io.File
 import java.io.PrintStream
 import java.util.concurrent.TimeUnit
@@ -42,9 +45,14 @@ abstract class AppWalk {
         skipped: Set<String> = emptySet(),
         /** Whether the app asks to sign in, as it does for everyone; the other walks go past it. */
         signsIn: Boolean = false,
+        /** The spotlights at the start; a press ends them instead of reaching the page, so the other walks go without. */
+        opening: Boolean = false,
+        /** Whether it starts on the profiles, as it does for everyone; the other walks go straight to Home. */
+        profiles: Boolean = false,
         steps: (ActivityScenario<AppIconDefault>) -> Unit
     ) {
         if (!signsIn) System.setProperty(SignInGate.TEST_WITHOUT, "yes") else System.clearProperty(SignInGate.TEST_WITHOUT)
+        OpeningPreferences(RuntimeEnvironment.getApplication()).animation = opening
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
         // Kept for as long as the process runs: the last walk's sources, whose server is gone.
         com.nuvio.tv.core.stream.StreamPrefetchCache.updatePolicy(profile = -1, enabled = false)
@@ -55,6 +63,12 @@ abstract class AppWalk {
         val memory = RuntimeEnvironment.getApplication().getSystemService(ActivityManager::class.java)
         shadowOf(memory).setMemoryClass(256)
         goOnline()
+        runBlocking {
+            ProfileDataStore(RuntimeEnvironment.getApplication(), Moshi.Builder().build()).run {
+                setActiveProfile(1)
+                setRememberLastProfileEnabled(!profiles)
+            }
+        }
         firstRun?.let { status ->
             runBlocking {
                 RuntimeEnvironment.getApplication().backupOnboardingStore().edit {

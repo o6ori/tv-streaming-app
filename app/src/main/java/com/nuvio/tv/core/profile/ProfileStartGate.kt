@@ -17,11 +17,17 @@ internal object ProfileStartGate {
         if (signedOut) false else savedPinStates?.let { it[profileId] == true }
 
     /**
-     * The profile list at start: more than one profile, a PIN on the shown one, or asked for. [hasPin] is the real PIN
+     * The profile list at start: always, also for a single profile. Only a title or link opened from outside
+     * ([opensContent]) goes past it, unless there is something to choose, a PIN, or it was asked for. [hasPin] is the real PIN
      * state; a relaxed PIN choice only lets the remembered profile open by itself, which happens before this is read.
      */
-    fun showPicker(selectedThisSession: Boolean, profileCount: Int, hasPin: Boolean?, pickerRequested: Boolean): Boolean =
-        !selectedThisSession && (profileCount > 1 || hasPin == true || pickerRequested)
+    fun showPicker(
+        selectedThisSession: Boolean,
+        profileCount: Int,
+        hasPin: Boolean?,
+        pickerRequested: Boolean,
+        opensContent: Boolean = false
+    ): Boolean = !selectedThisSession && (!opensContent || profileCount > 1 || hasPin == true || pickerRequested)
 
     /**
      * The start screen stays up until the remembered profile has had its chance to open by itself, so the profile

@@ -1,6 +1,9 @@
 package com.nuvio.tv.smoke
 
 import android.view.KeyEvent
+import com.nuvio.tv.data.repository.ArcBreadcrumbs
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -55,4 +58,15 @@ class AppStartTest : AppWalk() {
         app.press(KeyEvent.KEYCODE_DPAD_RIGHT, 6)
         app.picture("9-settings-page")
     }
+
+    @Test
+    fun everyStartOpensOnTheProfilesAlsoWithASingleOne() = walk(profiles = true) { app ->
+        app.picture("0-profiles")
+        app.onActivity { assertFalse("Home was reached without a pick", home()) }
+        app.press(KeyEvent.KEYCODE_DPAD_CENTER, 60)
+        app.picture("0-profile-picked")
+        app.onActivity { assertTrue("the pick leads to Home", home()) }
+    }
+
+    private fun home() = ArcBreadcrumbs.recent().lastOrNull { "screen " in it && "none" !in it }?.contains("home") == true
 }

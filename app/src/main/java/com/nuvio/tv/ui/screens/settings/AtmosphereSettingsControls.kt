@@ -54,6 +54,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.R
+import com.nuvio.tv.data.local.V2AppearancePreferenceStore
 import com.nuvio.tv.core.atmosphere.AtmosphereCalendar
 import com.nuvio.tv.core.atmosphere.AtmosphereClock
 import com.nuvio.tv.core.atmosphere.AtmosphereSamples
@@ -311,7 +312,7 @@ internal fun AtmospherePage(
                     }
                     if (mode != AtmosphereMode.OFF) item(key = "switches") {
                         SettingsGroupCard {
-                            AtmosphereOptionRows(settings, viewModel, appearance.introSoundEnabled, appearance.introAnimationEnabled)
+                            AtmosphereOptionRows(settings, viewModel, appearance.introSoundEnabled)
                         }
                     }
                     if (mode == AtmosphereMode.SPECIAL_DAYS) item(key = "special_days") {
@@ -419,27 +420,21 @@ private fun AtmosphereFollowingPreview(
 private fun AtmosphereOptionRows(
     settings: AtmosphereSettings,
     viewModel: AtmosphereSettingsViewModel,
-    introSound: Boolean,
-    introAnimation: Boolean
+    soundsAllowed: Boolean
 ) {
     if (AtmosMotions.soundReady()) {
-        if (AtmosMotions.openingSoundReady()) {
-            SettingsToggleRow(
-                title = stringResource(R.string.atmosphere_opening_sound_title),
-                subtitle = stringResource(R.string.atmosphere_opening_sound_subtitle),
-                checked = settings.openingSound && introSound && introAnimation,
-                enabled = introSound && introAnimation,
-                onToggle = { viewModel.setOpeningSound(!settings.openingSound) }
-            )
-        }
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
         SettingsToggleRow(
             title = stringResource(R.string.atmosphere_moment_sounds_title),
             subtitle = stringResource(R.string.atmosphere_moment_sounds_subtitle),
-            checked = settings.momentSounds && introSound,
-            enabled = introSound,
-            onToggle = { viewModel.setMomentSounds(!settings.momentSounds) }
+            checked = settings.momentSounds && soundsAllowed,
+            onToggle = {
+                val on = !(settings.momentSounds && soundsAllowed)
+                viewModel.setMomentSounds(on)
+                if (on) scope.launch { V2AppearancePreferenceStore.update(context) { it.copy(introSoundEnabled = true) } }
+            }
         )
-        val context = LocalContext.current
         val roomForBackground = remember(context) { context.roomForBackgroundSound() }
         if (AtmosMotions.backgroundSoundReady() && roomForBackground) {
             SettingsToggleRow(
